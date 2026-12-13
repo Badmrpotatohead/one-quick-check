@@ -469,7 +469,9 @@ export function CaptchaVerificationGate({
         return "Complete the color calibration check below to continue...";
       }
       if (!tribunalAcknowledged && tribunal.length > 0) {
-        return "Reviewer verdict overruled — review transcript below to continue.";
+        return stampRevealed
+          ? "Reviewer verdict overruled — review transcript below to continue."
+          : "Two automated reviewers are debating your mouse trajectory...";
       }
       return tripleLoginSworn
         ? "Waiting on Bartholomew's biological squeak confirmation..."
@@ -497,6 +499,7 @@ export function CaptchaVerificationGate({
     hasFaxFailFast,
     hydrantCleared,
     tribunalAcknowledged,
+    stampRevealed,
     tripleLoginSworn,
   ]);
 
@@ -835,7 +838,7 @@ export function CaptchaVerificationGate({
               </div>
 
               {stampRevealed && run?.tribunalOverridden && (
-                <div className="space-y-3">
+                <div className="space-y-4 pt-2">
                   <div className="animate-stamp-slam rounded-lg border-2 border-[#DC2626] bg-[#FEF2F2] px-3 py-2 text-center font-mono text-xs font-bold uppercase tracking-wide text-[#B91C1C]">
                     VERDICT IGNORED (STAFFING SHORTAGE) — ADDITIONAL CHALLENGE REQUIRED
                   </div>
