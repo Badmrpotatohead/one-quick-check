@@ -1,0 +1,80 @@
+@import "tailwindcss";
+
+@theme inline {
+  --font-sans: var(--font-sans), "IBM Plex Sans", system-ui, sans-serif;
+  --font-mono: var(--font-mono), "IBM Plex Mono", ui-monospace, monospace;
+  --font-serif: var(--font-serif), "Instrument Serif", Georgia, serif;
+}
+
+:root {
+  --gate-canvas: #f8fafc;
+  --gate-card: #ffffff;
+  --gate-border: #cbd5e1;
+  --gate-ink: #0f172a;
+  --gate-muted: #475569;
+
+  --bureau-bg: #0b1120;
+  --bureau-surface: #111827;
+  --bureau-elevated: #1e293b;
+  --bureau-border: #263348;
+  --bureau-ink: #f1f5f9;
+  --bureau-secondary: #b6c3d6;
+  --bureau-caption: #94a3b8;
+  --bureau-brass: #d4a54a;
+  --bureau-cyan: #38bdf8;
+  --bureau-emerald: #34d399;
+  --bureau-amber: #f59e0b;
+  --bureau-red: #ef4444;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  min-height: 100%;
+  caret-color: var(--bureau-cyan);
+}
+
+:focus-visible {
+  outline: 2px solid var(--bureau-cyan);
+  outline-offset: 2px;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes stampSlam {
+  0% {
+    opacity: 0;
+    transform: scale(1.75) rotate(-14deg);
+  }
+  70% {
+    opacity: 1;
+    transform: scale(0.96) rotate(-5deg);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) rotate(-6deg);
+  }
+}
+
+.animate-stamp-slam {
+  animation: stampSlam 340ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-stamp-slam {
+    animation: none !important;
+  }
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+}
