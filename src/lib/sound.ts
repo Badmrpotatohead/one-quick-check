@@ -184,6 +184,93 @@ export function playStampThud(muted: boolean): void {
 }
 
 /**
+ * Synthesizes an unmistakable startled barnyard chicken squawk ("BAWK-BAWK-BAAAAWK!")
+ * for the fake CAPTCHA audio accessibility button.
+ */
+export function playChickenSquawk(muted: boolean): void {
+  if (muted) {
+    return;
+  }
+
+  const ctx = getAudioContext();
+  if (!ctx) {
+    return;
+  }
+
+  try {
+    const now = ctx.currentTime;
+
+    const triggerCluck = (
+      offset: number,
+      duration: number,
+      startFreq: number,
+      peakFreq: number,
+      endFreq: number,
+      volume: number,
+    ) => {
+      const t0 = now + offset;
+      const osc = ctx.createOscillator();
+      const harmonic = ctx.createOscillator();
+      const lfo = ctx.createOscillator();
+      const lfoGain = ctx.createGain();
+      const bandpass = ctx.createBiquadFilter();
+      const highShelf = ctx.createBiquadFilter();
+      const gain = ctx.createGain();
+
+      osc.type = "sawtooth";
+      osc.frequency.setValueAtTime(startFreq, t0);
+      osc.frequency.exponentialRampToValueAtTime(peakFreq, t0 + duration * 0.28);
+      osc.frequency.exponentialRampToValueAtTime(endFreq, t0 + duration);
+
+      harmonic.type = "square";
+      harmonic.frequency.setValueAtTime(startFreq * 1.5, t0);
+      harmonic.frequency.exponentialRampToValueAtTime(endFreq * 1.35, t0 + duration);
+
+      lfo.type = "sine";
+      lfo.frequency.setValueAtTime(36, t0);
+      lfoGain.gain.setValueAtTime(48, t0);
+      lfo.connect(lfoGain);
+      lfoGain.connect(osc.frequency);
+
+      bandpass.type = "bandpass";
+      bandpass.frequency.setValueAtTime(1450, t0);
+      bandpass.frequency.exponentialRampToValueAtTime(780, t0 + duration);
+      bandpass.Q.setValueAtTime(3.1, t0);
+
+      highShelf.type = "peaking";
+      highShelf.frequency.setValueAtTime(2200, t0);
+      highShelf.gain.setValueAtTime(6, t0);
+
+      gain.gain.setValueAtTime(0.001, t0);
+      gain.gain.linearRampToValueAtTime(volume, t0 + 0.018);
+      gain.gain.setValueAtTime(volume * 0.85, t0 + duration * 0.65);
+      gain.gain.exponentialRampToValueAtTime(0.001, t0 + duration);
+
+      osc.connect(bandpass);
+      harmonic.connect(bandpass);
+      bandpass.connect(highShelf);
+      highShelf.connect(gain);
+      gain.connect(ctx.destination);
+
+      lfo.start(t0);
+      osc.start(t0);
+      harmonic.start(t0);
+
+      lfo.stop(t0 + duration + 0.02);
+      osc.stop(t0 + duration + 0.02);
+      harmonic.stop(t0 + duration + 0.02);
+    };
+
+    // Rapid "bawk-bawk-BAAAAWK!" three-note barnyard squawk
+    triggerCluck(0.0, 0.11, 520, 960, 410, 0.19);
+    triggerCluck(0.13, 0.12, 560, 1080, 440, 0.21);
+    triggerCluck(0.27, 0.36, 620, 1280, 310, 0.26);
+  } catch {
+    // Ignore audio errors
+  }
+}
+
+/**
  * Brief retro-corporate approval chime on human certification.
  */
 export function playVerificationChime(muted: boolean): void {

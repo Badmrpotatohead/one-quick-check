@@ -23,6 +23,7 @@ import {
   Volume2,
   VolumeX,
 } from "lucide-react";
+import { HydrantGridChallenge } from "@/components/HydrantGridChallenge";
 import {
   playRubberChickenSqueak,
   playStampThud,
@@ -111,6 +112,7 @@ export function CaptchaVerificationGate({
   const [verbIdx, setVerbIdx] = useState(0);
   const [expressIdx, setExpressIdx] = useState(0);
   const [localClicks, setLocalClicks] = useState(0);
+  const [hydrantCleared, setHydrantCleared] = useState(false);
   const [tripleLoginChecked, setTripleLoginChecked] = useState(false);
   const [tribunalAcknowledged, setTribunalAcknowledged] = useState(false);
   const [tripleLoginSworn, setTripleLoginSworn] = useState(false);
@@ -154,6 +156,7 @@ export function CaptchaVerificationGate({
 
   // Reset per-run interaction state when run changes or resets
   useEffect(() => {
+    setHydrantCleared(false);
     setTripleLoginChecked(false);
     setTribunalAcknowledged(false);
     setTripleLoginSworn(false);
@@ -310,6 +313,7 @@ export function CaptchaVerificationGate({
   // Desktop Spacebar listener ONLY while Bartholomew altar is visible
   const showingBartholomew =
     !expiredNotice &&
+    hydrantCleared &&
     status === "awaiting_ritual" &&
     tribunalAcknowledged &&
     tripleLoginSworn;
@@ -442,6 +446,9 @@ export function CaptchaVerificationGate({
     if (expiredNotice) return null;
     if (status === "debouncing") return INTAKE_VERBS[verbIdx];
     if (status === "investigating") {
+      if (!hydrantCleared) {
+        return "Complete the visual object check below while we audit your cursor...";
+      }
       if (run?.notaryStatus === "retrying") {
         return "Notary stamp out of digital ink — reloading cartridge (2s)...";
       }
@@ -454,6 +461,9 @@ export function CaptchaVerificationGate({
       return INTAKE_VERBS[verbIdx];
     }
     if (status === "awaiting_ritual") {
+      if (!hydrantCleared) {
+        return "Complete the visual object check below to continue...";
+      }
       if (!tribunalAcknowledged && tribunal.length > 0) {
         return "Reviewer verdict overruled — review transcript below to continue.";
       }
@@ -481,6 +491,7 @@ export function CaptchaVerificationGate({
     run?.tribunalOverridden,
     tribunal.length,
     hasFaxFailFast,
+    hydrantCleared,
     tribunalAcknowledged,
     tripleLoginSworn,
   ]);
@@ -494,8 +505,14 @@ export function CaptchaVerificationGate({
       .join(" ");
   }, [run?.telemetry.pathPoints]);
 
+  const showHydrantChallenge =
+    !expiredNotice &&
+    !hydrantCleared &&
+    (status === "investigating" || status === "awaiting_ritual");
+
   const showReviewerPopover =
     !expiredNotice &&
+    hydrantCleared &&
     !tribunalAcknowledged &&
     ((status === "investigating" &&
       (tribunal.length > 0 ||
@@ -662,7 +679,15 @@ export function CaptchaVerificationGate({
           </div>
         )}
 
-        {/* CHALLENGE 1: COMPACT RECAPTCHA-STYLE LIVE TWO-AI REVIEWER DISPUTE */}
+        {/* CHALLENGE 1: 3x3 VISUAL FIRE HYDRANT CAPTCHA (ZERO HYDRANTS + CHICKEN SQUAWK AUDIO!) */}
+        {showHydrantChallenge && (
+          <HydrantGridChallenge
+            muted={muted}
+            onComplete={() => setHydrantCleared(true)}
+          />
+        )}
+
+        {/* CHALLENGE 2: COMPACT RECAPTCHA-STYLE LIVE TWO-AI REVIEWER DISPUTE */}
         {showReviewerPopover && (
           <section
             aria-label="Automated reviewer dispute"
@@ -802,8 +827,9 @@ export function CaptchaVerificationGate({
           </section>
         )}
 
-        {/* CHALLENGE 2A: PARODY TRIPLE-LOGIN WALL (INSIDE SAME WHITE CAPTCHA POPOVER) */}
+        {/* CHALLENGE 3A: PARODY TRIPLE-LOGIN WALL (INSIDE SAME WHITE CAPTCHA POPOVER) */}
         {!expiredNotice &&
+          hydrantCleared &&
           status === "awaiting_ritual" &&
           (tribunalAcknowledged || tribunal.length === 0) &&
           !tripleLoginSworn && (
