@@ -31,3 +31,12 @@ Append entries here after every prompt ships. See CLAUDE.md for format.
 **Notes:** Typed guestbook names are now private to the signer. The synthetic crowd is summoned after the visitor's run is certified (not during it) so it cannot slow the visitor's own check; the visitor's own row therefore still reads "Batch of 1" while the crowd's rows show multi-row batches. No README recording was made. `npm run verify:workflows` still not run (needs the local Inngest dev server).
 
 ---
+
+## PROMPT #5 — Expired notice wording
+**Status:** ✅ Shipped
+**Date:** 2026-12-13
+**Commit:** see merge of fix/expired-notice-wording
+**Files changed:** src/components/CaptchaVerificationGate.tsx, COMPLETION_LOG.md
+**Notes:** The expired notice said "loading your submission"; the visitor is viewing someone else's entry, so it now reads "accessing this submission", matching the header and fine print. Type check and lint only.
+
+---

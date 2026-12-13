@@ -707,7 +707,7 @@ export function CaptchaVerificationGate({
             />
             <div>
               <p className="font-semibold text-[#78350F]">
-                Verification expired while loading your submission.
+                Verification expired while accessing this submission.
               </p>
               <p className="mt-0.5 text-xs text-[#92400E]">
                 For your security, please verify you are human again to continue.
