@@ -1,9 +1,14 @@
-import type { ClickTelemetry, TribunalVariant } from "@/lib/types";
+import type {
+  ClickTelemetry,
+  ColorCheckReport,
+  TribunalVariant,
+} from "@/lib/types";
 
 export type TribunalTurnInput = {
   variant: TribunalVariant;
   turnNumber: 1 | 2 | 3 | 4;
   telemetry: ClickTelemetry;
+  colorCheck?: ColorCheckReport;
   priorTurns: Array<{
     turnNumber: number;
     speaker: "prosecutor" | "defender";
@@ -102,10 +107,25 @@ function enforceTurn4Ruling(
   return `${body} ${marker}`;
 }
 
+function describeColorEvidence(colorCheck?: ColorCheckReport): string | null {
+  if (!colorCheck) return null;
+  const squawkNote =
+    colorCheck.squawkCount > 0
+      ? ` and pressed the audio button ${colorCheck.squawkCount} time(s) only to hear a chicken squawk`
+      : "";
+
+  if (colorCheck.wrongPicks.length > 0) {
+    const sample = colorCheck.wrongPicks.slice(0, 3).join(", ");
+    return `Pure-red color test: Subject failed ${colorCheck.wrongAttempts} Verify click(s) by misidentifying off-red swatch(es) [${sample}] as pure red (#FF0000)${squawkNote}, before finally noticing zero squares were pure red.`;
+  }
+
+  return `Pure-red color test: Subject submitted ${Math.max(1, colorCheck.totalVerifyClicks)} empty Verify click(s) refusing every off-red swatch${squawkNote}—either suspiciously accurate RGB vision or total monochrome color blindness.`;
+}
+
 export function buildDeterministicTribunalTurn(
   input: Omit<TribunalTurnInput, "remainingBudgetMs" | "priorTurns">,
 ): TribunalTurnOutput {
-  const { variant, turnNumber, telemetry } = input;
+  const { variant, turnNumber, telemetry, colorCheck } = input;
   const { speaker, speakerLabel } = getSpeakerForTurn(variant, turnNumber);
   const dwell = Math.round(telemetry.dwellMs);
   const hold = Math.round(telemetry.holdMs);
@@ -115,41 +135,66 @@ export function buildDeterministicTribunalTurn(
   const pointer = telemetry.pointerType;
   const ruling = computeLikelyRuling(telemetry);
 
+  const wrongPicks = colorCheck?.wrongPicks ?? [];
+  const firstPick = wrongPicks[0] ?? null;
+  const secondPick = wrongPicks[1] ?? firstPick;
+  const wrongAttempts = colorCheck?.wrongAttempts ?? 0;
+  const squawkCount = colorCheck?.squawkCount ?? 0;
+
   let raw = "";
 
   if (variant === "cynical-compliance") {
     switch (turnNumber) {
       case 1:
-        raw = `Suspect used ${pointer} with ${dwell}ms dwell and ${overshoot}px overshoot—classic sloppy carbon-unit panic or a Clever Toaster.`;
+        raw = firstPick
+          ? `Subject called ${firstPick} pure red across ${wrongAttempts} failed check(s) with ${dwell}ms dwell—either painfully colorblind or running grayscale toaster firmware.`
+          : colorCheck
+            ? `Subject refused all 9 off-red squares over ${dwell}ms with ${overshoot}px overshoot—suspiciously hex-pedantic, or completely monochrome.`
+            : `Suspect used ${pointer} with ${dwell}ms dwell and ${overshoot}px overshoot—classic sloppy carbon-unit panic or a Clever Toaster.`;
         break;
       case 2:
-        raw = `Oh please, wobble score ${wobble} and ${hold}ms hold screams mortal wrist fatigue; no self-respecting daemon fumbles that badly.`;
+        raw = secondPick
+          ? `Relax—a bot parses #FF0000 in nanoseconds; only a squinting human picks ${secondPick}${squawkCount > 0 ? " and asks a chicken audio clip for help" : ""} with ${wobble} wobble.`
+          : `Oh please, wobble score ${wobble} and ${hold}ms hold screams mortal wrist fatigue; no self-respecting daemon fumbles that badly.`;
         break;
       case 3:
-        raw = `Counterpoint: ${rage} rage-click(s) suggest either genuine impatience or an infinite while-loop having a minor thermal crisis.`;
+        raw =
+          squawkCount > 0 && wrongPicks.length > 0
+            ? `Counterpoint: ${rage} rage-click(s) plus ${squawkCount} chicken-squawk replay(s) after failing pure red screams malfunctioning smart appliance.`
+            : `Counterpoint: ${rage} rage-click(s) suggest either genuine impatience or an infinite while-loop having a minor thermal crisis.`;
         break;
       case 4:
         raw =
           ruling === "PROBABLY_HUMAN"
-            ? `Fine. Only a mammal overshoots by ${overshoot}px over a single checkbox. RULING: PROBABLY_HUMAN`
+            ? firstPick
+              ? `Fine. Only a colorblind mammal picks ${firstPick} and overshoots by ${overshoot}px. RULING: PROBABLY_HUMAN`
+              : `Fine. Only a mammal overshoots by ${overshoot}px over a single checkbox. RULING: PROBABLY_HUMAN`
             : `Zero wobble (${wobble}) and ${dwell}ms dwell reeks of chrome plating. RULING: SUSPECTED_TOASTER`;
         break;
     }
   } else {
     switch (turnNumber) {
       case 1:
-        raw = `If a ${pointer} trembles with ${wobble} wobble for ${dwell}ms, does it prove a soul or merely flawed firmware?`;
+        raw = firstPick
+          ? `If a mind mistakes ${firstPick} for pure red ${wrongAttempts} time(s) after ${dwell}ms of doubt, is it a colorblind soul or broken RGB firmware?`
+          : colorCheck
+            ? `To reject nine near-red illusions after ${dwell}ms and ${wobble} wobble: enlightened skepticism, or a grayscale machine?`
+            : `If a ${pointer} trembles with ${wobble} wobble for ${dwell}ms, does it prove a soul or merely flawed firmware?`;
         break;
       case 2:
-        raw = `Overshooting by ${overshoot}px across ${hold}ms of button-press dread is peak biological absurdity—algorithms never doubt themselves.`;
+        raw = secondPick
+          ? `Confusing ${secondPick} for #FF0000${squawkCount > 0 ? " while consulting a squawking chicken" : ""} across ${overshoot}px overshoot is tragic human eyesight—algorithms never guess coral.`
+          : `Overshooting by ${overshoot}px across ${hold}ms of button-press dread is peak biological absurdity—algorithms never doubt themselves.`;
         break;
       case 3:
-        raw = `Yet ${rage} rage-click(s) mirror Sisyphus hammering a modal. Perhaps we are all state machines awaiting an event.`;
+        raw = `Yet ${rage} rage-click(s) mirror Sisyphus hammering a rigged color grid. Perhaps we are all state machines awaiting an event.`;
         break;
       case 4:
         raw =
           ruling === "PROBABLY_HUMAN"
-            ? `Existence precedes verification, and ${dwell}ms of hesitation confirms fragile flesh. RULING: PROBABLY_HUMAN`
+            ? firstPick
+              ? `Flawed retinas mistaking ${firstPick} for red and ${dwell}ms of hesitation confirm fragile flesh. RULING: PROBABLY_HUMAN`
+              : `Existence precedes verification, and ${dwell}ms of hesitation confirms fragile flesh. RULING: PROBABLY_HUMAN`
             : `Suspiciously tidy ${overshoot}px arc; Descartes would unplug this appliance. RULING: SUSPECTED_TOASTER`;
         break;
     }
@@ -184,6 +229,7 @@ export async function generateTribunalTurn(
       variant: input.variant,
       turnNumber: input.turnNumber,
       telemetry: input.telemetry,
+      colorCheck: input.colorCheck,
     });
   }
 
@@ -194,13 +240,13 @@ export async function generateTribunalTurn(
   const defaultRuling = computeLikelyRuling(input.telemetry);
   const toneGuide =
     input.variant === "cynical-compliance"
-      ? "Dry, deadpan federal compliance bureaucrats obsessed with cursor paperwork."
-      : "Deadpan existential philosophers debating consciousness over a tiny checkbox.";
+      ? "Dry, deadpan federal compliance bureaucrats obsessed with cursor paperwork and pedantic RGB color accuracy."
+      : "Deadpan existential philosophers debating consciousness and human color perception over a tiny checkbox.";
 
   const roleGuide =
     speaker === "prosecutor"
-      ? "You are Agent A (Prosecutor), deeply suspicious that the visitor might be a household toaster."
-      : "You are Agent B (Reluctant Defender), unenthusiastically arguing the visitor's sloppy metrics look human.";
+      ? "You are Agent A (Prosecutor), deeply suspicious that the visitor might be a household toaster or hopelessly colorblind."
+      : "You are Agent B (Reluctant Defender), unenthusiastically arguing the visitor's sloppy cursor and terrible eyesight look human (since a bot would know #FF0000).";
 
   const priorText =
     input.priorTurns.length > 0
@@ -209,18 +255,31 @@ export async function generateTribunalTurn(
           .join("\n")
       : "None yet.";
 
+  const colorEvidence = describeColorEvidence(input.colorCheck);
+
   const turnRule =
     input.turnNumber === 4
       ? `This is Turn 4 (final). End with exact text "RULING: PROBABLY_HUMAN" or "RULING: SUSPECTED_TOASTER".`
-      : `This is Turn ${input.turnNumber} of 4.`;
+      : input.turnNumber <= 2 && colorEvidence
+        ? `This is Turn ${input.turnNumber} of 4. Directly roast or debate their pure-red color-test performance (calling them colorblind or mocking the specific off-red shade(s) they picked!).`
+        : `This is Turn ${input.turnNumber} of 4.`;
 
-  const prompt = [
+  const promptParts = [
     `Department of Cursor Affairs Tribunal. Style: ${toneGuide}`,
     roleGuide,
     `Telemetry: pointerType=${input.telemetry.pointerType}, dwellMs=${Math.round(input.telemetry.dwellMs)}, holdMs=${Math.round(input.telemetry.holdMs)}, overshootPx=${input.telemetry.overshootPx.toFixed(1)}, wobbleScore=${input.telemetry.wobbleScore.toFixed(1)}, rageClickCount=${input.telemetry.rageClickCount}.`,
+  ];
+
+  if (colorEvidence) {
+    promptParts.push(colorEvidence);
+  }
+
+  promptParts.push(
     `Prior turns:\n${priorText}`,
-    `${turnRule} Write ONE punchy sentence <= 185 characters referencing at least one real telemetry number. Output plain text only.`,
-  ].join("\n\n");
+    `${turnRule} Write ONE punchy sentence <= 185 characters referencing real telemetry or color-test evidence. Output plain text only.`,
+  );
+
+  const prompt = promptParts.join("\n\n");
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), budgetMs);
@@ -250,6 +309,7 @@ export async function generateTribunalTurn(
         variant: input.variant,
         turnNumber: input.turnNumber,
         telemetry: input.telemetry,
+        colorCheck: input.colorCheck,
       });
     }
 
@@ -269,6 +329,7 @@ export async function generateTribunalTurn(
         variant: input.variant,
         turnNumber: input.turnNumber,
         telemetry: input.telemetry,
+        colorCheck: input.colorCheck,
       });
     }
 
@@ -297,6 +358,7 @@ export async function generateTribunalTurn(
       variant: input.variant,
       turnNumber: input.turnNumber,
       telemetry: input.telemetry,
+      colorCheck: input.colorCheck,
     });
   } finally {
     clearTimeout(timer);

@@ -1,6 +1,7 @@
 import { eventType, staticSchema } from "inngest";
 import type {
   ClickTelemetry,
+  ColorCheckReport,
   ForensicDepartment,
   PriorityTier,
   TribunalVariant,
@@ -39,6 +40,11 @@ export type FaxPermitRequestedData = {
 export type NotaryRequestedData = {
   runId: string;
   caseNumber: string;
+};
+
+export type ColorCheckCompletedData = {
+  runId: string;
+  report: ColorCheckReport;
 };
 
 export type RitualCompletedData = {
@@ -102,6 +108,10 @@ export const faxPermitRequested = eventType("captcha/fax-permit.requested", {
 
 export const notaryRequested = eventType("captcha/notary.requested", {
   schema: staticSchema<NotaryRequestedData>(),
+});
+
+export const colorCheckCompleted = eventType("captcha/color-check.completed", {
+  schema: staticSchema<ColorCheckCompletedData>(),
 });
 
 export const ritualCompleted = eventType("captcha/ritual.completed", {

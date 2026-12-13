@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import {
   Check,
   CheckCircle2,
@@ -13,9 +13,11 @@ import {
   playStampThud,
   playVerificationChime,
 } from "@/lib/sound";
+import type { ColorCheckReport } from "@/lib/types";
 
 export type ColorGridChallengeProps = {
   muted: boolean;
+  onSubmitReport?: (report: ColorCheckReport) => void;
   onComplete: () => void;
 };
 
@@ -111,6 +113,7 @@ const SQUAWK_TRANSCRIPTS = [
 
 export function ColorGridChallenge({
   muted,
+  onSubmitReport,
   onComplete,
 }: ColorGridChallengeProps) {
   const [swatches, setSwatches] = useState<ReadonlyArray<SwatchCell>>(
@@ -124,6 +127,9 @@ export function ColorGridChallenge({
   const [audioCaption, setAudioCaption] = useState<string | null>(null);
   const [showHint, setShowHint] = useState(false);
   const [solved, setSolved] = useState(false);
+
+  const wrongPicksRef = useRef<string[]>([]);
+  const wrongAttemptsRef = useRef<number>(0);
 
   const toggleCell = (id: string) => {
     if (solved) return;
@@ -139,16 +145,29 @@ export function ColorGridChallenge({
     if (feedback) setFeedback(null);
   };
 
-  const finishSuccess = () => {
+  const finishSuccess = (
+    resolution: ColorCheckReport["resolution"],
+    totalClicksOverride?: number,
+  ) => {
     if (solved) return;
     setSolved(true);
     setSelected(new Set());
     setFeedback(null);
     setAudioCaption(null);
     playVerificationChime(muted);
+
+    const report: ColorCheckReport = {
+      wrongPicks: [...wrongPicksRef.current],
+      wrongAttempts: wrongAttemptsRef.current,
+      totalVerifyClicks: totalClicksOverride ?? verifyClicks,
+      squawkCount: audioCount,
+      resolution,
+    };
+    onSubmitReport?.(report);
+
     window.setTimeout(() => {
       onComplete();
-    }, 1050);
+    }, 950);
   };
 
   const handleVerify = () => {
@@ -166,13 +185,20 @@ export function ColorGridChallenge({
         );
         return;
       }
-      finishSuccess();
+      finishSuccess("verified-empty", nextClicks);
       return;
     }
 
     // Every single square they picked is pedantically slightly off-red!
     playStampThud(muted);
     const pickedList = swatches.filter((s) => selected.has(s.id));
+    wrongAttemptsRef.current += 1;
+    for (const item of pickedList) {
+      const label = `${item.name} (${item.hex})`;
+      if (!wrongPicksRef.current.includes(label)) {
+        wrongPicksRef.current.push(label);
+      }
+    }
     const primary = pickedList[0];
 
     if (pickedList.length > 1) {
@@ -302,7 +328,7 @@ export function ColorGridChallenge({
         {showEscapeButton && (
           <button
             type="button"
-            onClick={finishSuccess}
+            onClick={() => finishSuccess("called-out-rigged-grid")}
             className="mt-2.5 w-full rounded-md border border-[#CBD5E1] bg-[#F8FAFC] px-3 py-2 text-xs font-semibold text-[#0F172A] hover:bg-[#F1F5F9] transition-colors focus-visible:outline-2 focus-visible:outline-[#2563EB]"
           >
             Wait... None of These Are Pure Red

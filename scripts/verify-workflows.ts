@@ -146,6 +146,32 @@ async function runScenarioA(): Promise<void> {
     `Expected click3 rageClickCount=3 on run ${runId}, got ${click3.data.rageClickCount}`,
   );
 
+  console.log(`Waiting for run ${runId} to enter investigating, then filing color check...`);
+  await pollRunUntil(
+    runId,
+    (s) => s.run.status === "investigating" || s.run.status === "awaiting_ritual",
+    "investigating before color check",
+    25_000,
+  );
+
+  const colorRes = await apiJson<{ ok: boolean }>(
+    `/api/runs/${runId}/color-check`,
+    {
+      method: "POST",
+      body: JSON.stringify({
+        wrongPicks: [
+          "Bureaucratic Scarlet (#E22D39)",
+          "Aggressive Coral (#F24333)",
+        ],
+        wrongAttempts: 2,
+        totalVerifyClicks: 2,
+        squawkCount: 1,
+        resolution: "called-out-rigged-grid",
+      }),
+    },
+  );
+  assert(colorRes.status === 200 && colorRes.data.ok, "Color check POST failed");
+
   console.log(`Waiting for run ${runId} to reach awaiting_ritual...`);
   const atRitual = await pollRunUntil(
     runId,
@@ -156,6 +182,14 @@ async function runScenarioA(): Promise<void> {
       s.tribunal.length === 4,
     "awaiting_ritual with forensics + notary + 4-turn tribunal",
     55_000,
+  );
+
+  const combinedTribunal = atRitual.tribunal.map((t) => t.content).join(" ");
+  assert(
+    /red|scarlet|coral|color|colour|blind|rgb|ff0000|eyesight|vision|shade|chicken/i.test(
+      combinedTribunal,
+    ),
+    `Expected tribunal to roast the color test, got: ${combinedTribunal}`,
   );
 
   // Active-session guard test while parked in waitForEvent
@@ -318,6 +352,24 @@ async function runScenarioC(): Promise<void> {
     }),
   });
   const runId = clickRes.data.runId;
+
+  await pollRunUntil(
+    runId,
+    (s) => s.run.status === "investigating" || s.run.status === "awaiting_ritual",
+    "investigating before cancel test color check",
+    25_000,
+  );
+
+  await apiJson(`/api/runs/${runId}/color-check`, {
+    method: "POST",
+    body: JSON.stringify({
+      wrongPicks: ["Electric Watermelon (#EC3656)"],
+      wrongAttempts: 1,
+      totalVerifyClicks: 2,
+      squawkCount: 0,
+      resolution: "called-out-rigged-grid",
+    }),
+  });
 
   await pollRunUntil(
     runId,

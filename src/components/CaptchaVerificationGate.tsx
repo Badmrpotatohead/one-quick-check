@@ -32,6 +32,7 @@ import {
 import { createTelemetryTracker } from "@/lib/telemetry";
 import type {
   ClickTelemetry,
+  ColorCheckReport,
   PointerMode,
   RunSnapshotResponse,
   RunStatus,
@@ -50,6 +51,7 @@ export type CaptchaVerificationGateProps = {
   onToggleMute: () => void;
   onVerifyAttempt: (telemetry: ClickTelemetry) => void;
   onExpressRetryClick: () => void;
+  onCompleteColorCheck: (report: ColorCheckReport, nudge?: boolean) => void;
   onCompleteRitual: (payload: {
     method: "keyboard" | "touch";
     tripleLoginSworn: boolean;
@@ -97,6 +99,7 @@ export function CaptchaVerificationGate({
   onToggleMute,
   onVerifyAttempt,
   onExpressRetryClick,
+  onCompleteColorCheck,
   onCompleteRitual,
   onCancelRobot,
   onConfirmDoubleCheck,
@@ -108,6 +111,9 @@ export function CaptchaVerificationGate({
   const stampedRejectRef = useRef(false);
   const stampedOverrideRef = useRef(false);
   const chimePlayedRef = useRef(false);
+  const lastColorReportRef = useRef<ColorCheckReport | null>(null);
+  const colorNudgeSentRef = useRef(false);
+  const onCompleteColorCheckRef = useRef(onCompleteColorCheck);
 
   const [verbIdx, setVerbIdx] = useState(0);
   const [expressIdx, setExpressIdx] = useState(0);
@@ -138,6 +144,10 @@ export function CaptchaVerificationGate({
 
   // Cooling-off live countdown
   const [remainingSeconds, setRemainingSeconds] = useState(5.0);
+
+  useEffect(() => {
+    onCompleteColorCheckRef.current = onCompleteColorCheck;
+  }, [onCompleteColorCheck]);
 
   useEffect(() => {
     onCompleteRitualRef.current = onCompleteRitual;
@@ -174,6 +184,8 @@ export function CaptchaVerificationGate({
     squeakCompletedRef.current = false;
     stampedOverrideRef.current = false;
     chimePlayedRef.current = false;
+    lastColorReportRef.current = null;
+    colorNudgeSentRef.current = false;
     if (!runId) {
       setLocalClicks(0);
       trackerRef.current.reset();
@@ -457,7 +469,10 @@ export function CaptchaVerificationGate({
         return "Notary stamp out of digital ink — reloading cartridge (2s)...";
       }
       if (tribunal.length > 0 && !run?.tribunalOverridden) {
-        return "Two automated reviewers are debating your mouse trajectory...";
+        return "Two automated reviewers are debating your mouse & color test...";
+      }
+      if (hydrantCleared) {
+        return "Sending your color-test results to two automated reviewers...";
       }
       if (hasFaxFailFast) {
         return "1998 Fax Machine Exemption denied (0 retries) — waiving...";
@@ -471,7 +486,7 @@ export function CaptchaVerificationGate({
       if (!tribunalAcknowledged && tribunal.length > 0) {
         return stampRevealed
           ? "Reviewer verdict overruled — review transcript below to continue."
-          : "Two automated reviewers are debating your mouse trajectory...";
+          : "Two automated reviewers are debating your mouse & color test...";
       }
       return tripleLoginSworn
         ? "Waiting on Bartholomew's biological squeak confirmation..."
@@ -521,11 +536,29 @@ export function CaptchaVerificationGate({
     !expiredNotice &&
     hydrantCleared &&
     !tribunalAcknowledged &&
-    ((status === "investigating" &&
-      (tribunal.length > 0 ||
-        run?.notaryStatus === "notarized" ||
-        run?.notaryStatus === "retrying")) ||
+    (status === "investigating" ||
       (status === "awaiting_ritual" && tribunal.length > 0));
+
+  // Zero-race safety net: if the user beat waitForEvent registration in a tiny window,
+  // nudge the backend once after 4.5s so the tribunal never stalls.
+  useEffect(() => {
+    if (
+      !showReviewerPopover ||
+      tribunal.length > 0 ||
+      run?.notaryStatus !== "notarized" ||
+      colorNudgeSentRef.current ||
+      !lastColorReportRef.current
+    ) {
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      if (!colorNudgeSentRef.current && lastColorReportRef.current) {
+        colorNudgeSentRef.current = true;
+        onCompleteColorCheckRef.current(lastColorReportRef.current, true);
+      }
+    }, 4500);
+    return () => window.clearTimeout(timer);
+  }, [showReviewerPopover, tribunal.length, run?.notaryStatus]);
 
   // Progressive turn-by-turn reveal so the two-AI debate ALWAYS plays out live in real time!
   // Using boolean flags prevents polling arrivals (tribunal.length 1->2->3->4) from resetting an active timer.
@@ -722,6 +755,11 @@ export function CaptchaVerificationGate({
         {showHydrantChallenge && (
           <ColorGridChallenge
             muted={muted}
+            onSubmitReport={(report) => {
+              lastColorReportRef.current = report;
+              colorNudgeSentRef.current = false;
+              onCompleteColorCheck(report, false);
+            }}
             onComplete={() => setHydrantCleared(true)}
           />
         )}
@@ -744,7 +782,7 @@ export function CaptchaVerificationGate({
                 </span>
               </div>
               <p className="mt-0.5 text-xs text-[#DBEAFE]">
-                Two automated reviewers are debating whether your cursor looks human.
+                Two automated reviewers are debating your cursor and pure-red test results.
               </p>
             </div>
 

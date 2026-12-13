@@ -9,6 +9,7 @@ import { createSimulatedBotTelemetry } from "@/lib/telemetry";
 import {
   TERMINAL_STATUSES,
   type ClickTelemetry,
+  type ColorCheckReport,
   type GlobalBureauStats,
   type RunSnapshotResponse,
   type RunStatus,
@@ -332,6 +333,27 @@ export default function HomePage() {
     }
   }, [fetchStats, fetchRunSnapshot]);
 
+  const handleCompleteColorCheck = useCallback(
+    async (report: ColorCheckReport, nudge = false) => {
+      const targetRunId = activeRunIdRef.current ?? runId;
+      if (!targetRunId) return;
+      try {
+        await fetch(
+          `/api/runs/${encodeURIComponent(targetRunId)}/color-check`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ ...report, nudge }),
+          },
+        );
+        void fetchRunSnapshot(targetRunId);
+      } catch {
+        // Non-blocking: safety net will retry if needed
+      }
+    },
+    [runId, fetchRunSnapshot],
+  );
+
   const handleCompleteRitual = useCallback(
     async (payload: {
       method: "keyboard" | "touch";
@@ -481,6 +503,7 @@ export default function HomePage() {
           onToggleMute={() => setMuted((prev) => !prev)}
           onVerifyAttempt={handleVerifyAttempt}
           onExpressRetryClick={handleExpressRetryClick}
+          onCompleteColorCheck={handleCompleteColorCheck}
           onCompleteRitual={handleCompleteRitual}
           onCancelRobot={handleCancelRobot}
           onConfirmDoubleCheck={handleConfirmDoubleCheck}

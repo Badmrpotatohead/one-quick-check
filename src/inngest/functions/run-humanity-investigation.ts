@@ -4,6 +4,7 @@ import { getDb, getSql } from "@/db";
 import { verificationRuns } from "@/db/schema";
 import { inngest } from "@/inngest/client";
 import {
+  colorCheckCompleted,
   doubleCheckConfirmed,
   faxPermitRequested,
   forensicRequested,
@@ -28,7 +29,11 @@ import {
   generateTribunalTurn,
   type TribunalTurnOutput,
 } from "@/lib/tribunal";
-import type { ClickTelemetry, TribunalVariant } from "@/lib/types";
+import type {
+  ClickTelemetry,
+  ColorCheckReport,
+  TribunalVariant,
+} from "@/lib/types";
 
 const TRIBUNAL_BUDGET_MS = 8000;
 
@@ -147,6 +152,114 @@ export const runHumanityInvestigation = inngest.createFunction(
       },
     });
 
+    let colorCheckReport: ColorCheckReport | undefined;
+
+    if (!isSynthetic) {
+      const colorState = await step.run("check-color-grid-telemetry", async () => {
+        const db = getDb();
+        const rows = await db
+          .select({ telemetryJson: verificationRuns.telemetryJson })
+          .from(verificationRuns)
+          .where(eq(verificationRuns.id, runId))
+          .limit(1);
+
+        const existing = rows[0]?.telemetryJson?.colorCheck ?? null;
+        if (!existing) {
+          await recordRunEvent(runId, {
+            dayNumber: 4,
+            primitiveName: "Wait for Event",
+            executionState: "armed",
+            thinkingVerb: pickThinkingVerb(3),
+            headline: "Awaiting pure-red color calibration check",
+            detail:
+              "Paused durably on captcha/color-check.completed (10m timeout) so the tribunal can audit color perception.",
+          });
+        }
+        return { existing };
+      });
+
+      if (colorState.existing) {
+        colorCheckReport = colorState.existing;
+      } else {
+        const colorEvent = await step.waitForEvent("wait-for-color-check", {
+          event: colorCheckCompleted,
+          timeout: "10m",
+          match: "data.runId",
+        });
+
+        if (colorEvent?.data?.report) {
+          colorCheckReport = colorEvent.data.report;
+        } else {
+          const lateCheck = await step.run(
+            "recheck-color-grid-after-wait",
+            async () => {
+              const db = getDb();
+              const rows = await db
+                .select({ telemetryJson: verificationRuns.telemetryJson })
+                .from(verificationRuns)
+                .where(eq(verificationRuns.id, runId))
+                .limit(1);
+              return rows[0]?.telemetryJson?.colorCheck ?? null;
+            },
+          );
+
+          if (lateCheck) {
+            colorCheckReport = lateCheck;
+          } else {
+            await step.run("mark-color-check-timed-out", async () => {
+              const db = getDb();
+              await db
+                .update(verificationRuns)
+                .set({
+                  status: "timed_out",
+                  updatedAt: new Date(),
+                })
+                .where(eq(verificationRuns.id, runId));
+
+              await recordRunEvent(runId, {
+                dayNumber: 4,
+                primitiveName: "Wait for Event",
+                executionState: "executed",
+                thinkingVerb: pickThinkingVerb(4),
+                headline: "Pure-red color calibration timed out",
+                detail:
+                  "10m waitForEvent elapsed without captcha/color-check.completed.",
+              });
+            });
+
+            await step.sendEvent(
+              "emit-color-timeout-outcome",
+              outcomeRecorded.create({
+                runId,
+                survived: false,
+                reason: "color-check-timeout",
+              }),
+            );
+            return { runId, status: "timed_out" };
+          }
+        }
+      }
+
+      if (colorCheckReport) {
+        const summary = colorCheckReport;
+        await step.run("record-color-check-evidence", async () => {
+          const detail =
+            summary.wrongPicks.length > 0
+              ? `Misidentified ${summary.wrongPicks.slice(0, 3).join(", ")} across ${summary.wrongAttempts} failed Verify click(s)${summary.squawkCount > 0 ? ` and triggered ${summary.squawkCount} chicken squawk(s)` : ""}.`
+              : `Submitted ${Math.max(1, summary.totalVerifyClicks)} empty Verify click(s) refusing all 9 off-red swatches.`;
+
+          await recordRunEvent(runId, {
+            dayNumber: 4,
+            primitiveName: "Wait for Event",
+            executionState: "executed",
+            thinkingVerb: pickThinkingVerb(2),
+            headline: "Color calibration evidence filed with tribunal",
+            detail,
+          });
+        });
+      }
+    }
+
     const runTribunalVariant = async (
       variant: TribunalVariant,
     ): Promise<{
@@ -226,6 +339,7 @@ export const runHumanityInvestigation = inngest.createFunction(
             variant,
             turnNumber,
             telemetry: intake.telemetry as ClickTelemetry,
+            colorCheck: colorCheckReport,
             priorTurns: priorSnapshot,
             remainingBudgetMs,
           });

@@ -6,6 +6,14 @@ export type PointerPoint = {
   t: number;
 };
 
+export type ColorCheckReport = {
+  wrongPicks: string[];
+  wrongAttempts: number;
+  totalVerifyClicks: number;
+  squawkCount: number;
+  resolution: "called-out-rigged-grid" | "verified-empty";
+};
+
 export type ClickTelemetry = {
   pointerType: PointerMode;
   dwellMs: number;
@@ -20,6 +28,7 @@ export type ClickTelemetry = {
   checkboxCenter: { x: number; y: number };
   clickPoint: { x: number; y: number };
   simulatedBot?: boolean;
+  colorCheck?: ColorCheckReport;
 };
 
 export type RunStatus =
