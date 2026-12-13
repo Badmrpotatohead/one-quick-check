@@ -885,9 +885,13 @@ export function CaptchaVerificationGate({
                       )}
                     </svg>
                     <div className="min-w-0 text-xs">
-                      <p className="font-mono font-semibold text-[#0F172A] truncate tabular-nums">
+                      <p
+                        className={`font-mono font-semibold text-[#0F172A] tabular-nums ${
+                          cursorTeleported ? "leading-snug" : "truncate"
+                        }`}
+                      >
                         {cursorTeleported
-                          ? "No cursor path on file · teleportation suspected"
+                          ? "No cursor path on file. Teleportation suspected."
                           : run.telemetry.pointerType === "mouse"
                           ? `Wobble ${Math.round(run.telemetry.wobbleScore)}/100 · +${run.telemetry.overshootPx.toFixed(1)}px`
                           : `${run.telemetry.pointerType.toUpperCase()} · ${Math.round(run.telemetry.holdMs)}ms hold`}

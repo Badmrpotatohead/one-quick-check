@@ -454,11 +454,12 @@ export default function HomePage() {
   }, [runId, currentStatus, snapshot?.run.isSynthetic]);
 
   // Polling stops once a run is terminal, so refresh the guestbook when the
-  // reveal opens and twice more as the crowd's batches land.
+  // reveal opens and then while the crowd's batches land. Measured on
+  // production, the 12 synthetic runs take about 35 seconds to all certify.
   useEffect(() => {
     if (revealPhase !== "geocities" || !runId) return;
     void fetchRunSnapshot(runId);
-    const timers = [5000, 11000].map((delayMs) =>
+    const timers = [5000, 11000, 18000, 26000, 36000].map((delayMs) =>
       setTimeout(() => {
         if (activeRunIdRef.current === runId) void fetchRunSnapshot(runId);
       }, delayMs),
