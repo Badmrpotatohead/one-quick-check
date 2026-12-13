@@ -1,11 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { BureauDashboard } from "@/components/BureauDashboard";
+import { CaptchaVerificationGate } from "@/components/CaptchaVerificationGate";
 import { GeoCitiesReveal } from "@/components/GeoCitiesReveal";
-import { InnocentGate } from "@/components/InnocentGate";
-import { JudgeToolkit } from "@/components/JudgeToolkit";
 import { UltraHdVault3D } from "@/components/UltraHdVault3D";
+import { WorkflowInspectorDrawer } from "@/components/WorkflowInspectorDrawer";
 import { createSimulatedBotTelemetry } from "@/lib/telemetry";
 import {
   TERMINAL_STATUSES,
@@ -22,6 +21,14 @@ function generateSessionId(): string {
   return `sess-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
+type RevealPhase =
+  | "gate"
+  | "vault-fakeout"
+  | "expired-gate"
+  | "express-recheck"
+  | "vault-unlock"
+  | "geocities";
+
 export default function HomePage() {
   const [sessionId, setSessionId] = useState<string>("");
   const [runId, setRunId] = useState<string | null>(null);
@@ -30,16 +37,21 @@ export default function HomePage() {
   const [localStatus, setLocalStatus] = useState<RunStatus | "idle">("idle");
   const [localRageClicks, setLocalRageClicks] = useState<number>(0);
   const [muted, setMuted] = useState<boolean>(false);
-  const [vaultCompletedRunId, setVaultCompletedRunId] = useState<string | null>(null);
+  const [revealPhase, setRevealPhase] = useState<RevealPhase>("gate");
   const [isSubmittingRitual, setIsSubmittingRitual] = useState<boolean>(false);
   const [isCancelling, setIsCancelling] = useState<boolean>(false);
-  const [isConfirmingDoubleCheck, setIsConfirmingDoubleCheck] = useState<boolean>(false);
-  const [busyJudgeAction, setBusyJudgeAction] = useState<"bot" | "burst" | "reset" | null>(null);
+  const [isConfirmingDoubleCheck, setIsConfirmingDoubleCheck] =
+    useState<boolean>(false);
+  const [busyJudgeAction, setBusyJudgeAction] = useState<
+    "bot" | "burst" | "reset" | null
+  >(null);
   const [burstMessage, setBurstMessage] = useState<string | null>(null);
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
 
   const pollTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const expressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const activeRunIdRef = useRef<string | null>(null);
+  const fakeoutTriggeredForRunRef = useRef<string | null>(null);
 
   useEffect(() => {
     const existing = window.sessionStorage.getItem("oqc_session_id");
@@ -56,6 +68,12 @@ export default function HomePage() {
     activeRunIdRef.current = runId;
   }, [runId]);
 
+  useEffect(() => {
+    return () => {
+      if (expressTimerRef.current) clearTimeout(expressTimerRef.current);
+    };
+  }, []);
+
   const fetchStats = useCallback(async () => {
     try {
       const res = await fetch("/api/stats", { cache: "no-store" });
@@ -67,22 +85,34 @@ export default function HomePage() {
     }
   }, []);
 
-  const fetchRunSnapshot = useCallback(async (targetRunId: string): Promise<RunSnapshotResponse | null> => {
-    try {
-      const res = await fetch(`/api/runs/${encodeURIComponent(targetRunId)}`, {
-        cache: "no-store",
-      });
-      if (!res.ok) return null;
-      const data = (await res.json()) as RunSnapshotResponse;
-      if (activeRunIdRef.current !== targetRunId) return null;
-      setSnapshot(data);
-      setLocalStatus(data.run.status);
-      setLocalRageClicks(data.run.telemetry.rageClickCount ?? 1);
-      return data;
-    } catch {
-      return null;
-    }
-  }, []);
+  const fetchRunSnapshot = useCallback(
+    async (targetRunId: string): Promise<RunSnapshotResponse | null> => {
+      try {
+        const res = await fetch(`/api/runs/${encodeURIComponent(targetRunId)}`, {
+          cache: "no-store",
+        });
+        if (!res.ok) return null;
+        const data = (await res.json()) as RunSnapshotResponse;
+        if (activeRunIdRef.current !== targetRunId) return null;
+        setSnapshot(data);
+        setLocalStatus(data.run.status);
+        setLocalRageClicks(data.run.telemetry.rageClickCount ?? 1);
+
+        // First time this run reaches unlocked -> trigger the "Expired at 94% — try again!" fakeout!
+        if (
+          data.run.status === "unlocked" &&
+          fakeoutTriggeredForRunRef.current !== data.run.id
+        ) {
+          fakeoutTriggeredForRunRef.current = data.run.id;
+          setRevealPhase("vault-fakeout");
+        }
+        return data;
+      } catch {
+        return null;
+      }
+    },
+    [],
+  );
 
   // Adaptive polling for active run
   useEffect(() => {
@@ -106,7 +136,7 @@ export default function HomePage() {
         status === "awaiting_ritual" ||
         status === "cooling_off" ||
         status === "awaiting_double_check";
-      const delayMs = isSlowWait ? 1600 : 900;
+      const delayMs = isSlowWait ? 1500 : 850;
       clearTimer();
       pollTimerRef.current = setTimeout(() => {
         void tick();
@@ -131,7 +161,10 @@ export default function HomePage() {
     void tick();
 
     const handleVisibility = () => {
-      if (document.visibilityState === "visible" && activeRunIdRef.current === runId) {
+      if (
+        document.visibilityState === "visible" &&
+        activeRunIdRef.current === runId
+      ) {
         clearTimer();
         void tick();
       }
@@ -146,25 +179,16 @@ export default function HomePage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [runId]);
 
-  // Global Bureau stats refresh during Act II
+  // Initial & gentle background stats refresh (only populates the quiet collapsed footer)
   useEffect(() => {
-    const activeStatus = snapshot?.run.status ?? localStatus;
-    const inBureau =
-      activeStatus !== "idle" &&
-      activeStatus !== "debouncing" &&
-      activeStatus !== "rejected_bot" &&
-      activeStatus !== "unlocked";
-
-    if (!inBureau) return;
-
     void fetchStats();
     const id = setInterval(() => {
       if (document.visibilityState === "visible") {
         void fetchStats();
       }
-    }, 4000);
+    }, 6000);
     return () => clearInterval(id);
-  }, [snapshot?.run.status, localStatus, fetchStats]);
+  }, [fetchStats]);
 
   const ensureSessionId = useCallback((): string => {
     if (sessionId) return sessionId;
@@ -192,8 +216,12 @@ export default function HomePage() {
           }),
         });
         if (!res.ok) {
-          const errBody = (await res.json().catch(() => null)) as { error?: string } | null;
-          setErrorBanner(errBody?.error ?? "Unable to reach the Department of Cursor Affairs.");
+          const errBody = (await res.json().catch(() => null)) as {
+            error?: string;
+          } | null;
+          setErrorBanner(
+            errBody?.error ?? "Unable to reach the verification service.",
+          );
           setLocalStatus("idle");
           return;
         }
@@ -207,23 +235,38 @@ export default function HomePage() {
         setRunId(data.runId);
         void fetchRunSnapshot(data.runId);
       } catch {
-        setErrorBanner("Network error submitting click application. Please retry.");
+        setErrorBanner("Network error submitting verification. Please retry.");
         setLocalStatus("idle");
       }
     },
     [ensureSessionId, fetchRunSnapshot],
   );
 
+  // Attempt 2 after the "Expired — try again!" fakeout -> 2.6s snarky express check -> 3D vault -> GeoCities!
+  const handleExpressRetryClick = useCallback(() => {
+    if (revealPhase !== "expired-gate") return;
+    setRevealPhase("express-recheck");
+    if (expressTimerRef.current) clearTimeout(expressTimerRef.current);
+    expressTimerRef.current = setTimeout(() => {
+      setRevealPhase("vault-unlock");
+    }, 2600);
+  }, [revealPhase]);
+
   const handleReset = useCallback(() => {
+    if (expressTimerRef.current) {
+      clearTimeout(expressTimerRef.current);
+      expressTimerRef.current = null;
+    }
     const fresh = generateSessionId();
     window.sessionStorage.setItem("oqc_session_id", fresh);
     setSessionId(fresh);
     setRunId(null);
     activeRunIdRef.current = null;
+    fakeoutTriggeredForRunRef.current = null;
     setSnapshot(null);
     setLocalStatus("idle");
     setLocalRageClicks(0);
-    setVaultCompletedRunId(null);
+    setRevealPhase("gate");
     setIsSubmittingRitual(false);
     setIsCancelling(false);
     setIsConfirmingDoubleCheck(false);
@@ -239,7 +282,8 @@ export default function HomePage() {
       window.sessionStorage.setItem("oqc_session_id", fresh);
       setSessionId(fresh);
       setSnapshot(null);
-      setVaultCompletedRunId(null);
+      fakeoutTriggeredForRunRef.current = null;
+      setRevealPhase("gate");
       const botTelemetry = createSimulatedBotTelemetry();
       const res = await fetch("/api/click", {
         method: "POST",
@@ -273,7 +317,7 @@ export default function HomePage() {
         setBurstMessage("Failed to summon synthetic applicants.");
         return;
       }
-      const data = (await res.json()) as { count: number; vipCount?: number; economyCount?: number };
+      const data = (await res.json()) as { count: number };
       setBurstMessage(
         `Summoned ${data.count} synthetic applicants (6 VIP clumsy, 6 economy) across Concurrency, Priority, Throttle, and Batching.`,
       );
@@ -289,7 +333,10 @@ export default function HomePage() {
   }, [fetchStats, fetchRunSnapshot]);
 
   const handleCompleteRitual = useCallback(
-    async (payload: { method: "keyboard" | "touch"; tripleLoginSworn: boolean }) => {
+    async (payload: {
+      method: "keyboard" | "touch";
+      tripleLoginSworn: boolean;
+    }) => {
       if (!runId || isSubmittingRitual) return;
       setIsSubmittingRitual(true);
       setErrorBanner(null);
@@ -300,7 +347,7 @@ export default function HomePage() {
           body: JSON.stringify(payload),
         });
         if (!res.ok) {
-          setErrorBanner("Bartholomew could not record the sacrifice. Please try again.");
+          setErrorBanner("Could not record ritual compliance. Please retry.");
           return;
         }
         await fetchRunSnapshot(runId);
@@ -338,13 +385,16 @@ export default function HomePage() {
     setIsConfirmingDoubleCheck(true);
     setErrorBanner(null);
     try {
-      const res = await fetch(`/api/runs/${encodeURIComponent(runId)}/confirm`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ confirmed: true }),
-      });
+      const res = await fetch(
+        `/api/runs/${encodeURIComponent(runId)}/confirm`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ confirmed: true }),
+        },
+      );
       if (!res.ok) {
-        setErrorBanner("Unable to confirm post-success double-check.");
+        setErrorBanner("Unable to confirm double-check.");
         return;
       }
       await fetchRunSnapshot(runId);
@@ -355,128 +405,100 @@ export default function HomePage() {
 
   const currentStatus: RunStatus | "idle" = snapshot?.run.status ?? localStatus;
 
-  // Act IIIa: Pompous 3D Ultra-HD Vault Transition
-  if (
-    snapshot &&
-    currentStatus === "unlocked" &&
-    vaultCompletedRunId !== snapshot.run.id
-  ) {
+  // Attempt 1 Fakeout: 3D Vault climbs to 94% -> slams shut ("EXPIRED") -> returns to unchecked white box!
+  if (snapshot && revealPhase === "vault-fakeout") {
     return (
       <UltraHdVault3D
+        mode="fakeout-expire"
         caseNumber={snapshot.run.caseNumber}
         checkmarkSerial={snapshot.run.checkmarkSerial}
-        onComplete={() => setVaultCompletedRunId(snapshot.run.id)}
+        onComplete={() => setRevealPhase("expired-gate")}
       />
     );
   }
 
-  // Act IIIb: 1997 GeoCities Punchline Reveal
-  if (
-    snapshot &&
-    currentStatus === "unlocked" &&
-    vaultCompletedRunId === snapshot.run.id
-  ) {
+  // Attempt 2 Real Unlock: 3D Vault climbs to 100% -> blasts open onto 1997 GeoCities!
+  if (snapshot && revealPhase === "vault-unlock") {
+    return (
+      <UltraHdVault3D
+        mode="full-unlock"
+        caseNumber={snapshot.run.caseNumber}
+        checkmarkSerial={snapshot.run.checkmarkSerial}
+        onComplete={() => setRevealPhase("geocities")}
+      />
+    );
+  }
+
+  // Final Payoff: 1997 GeoCities "WELCOME TO MY WEBSITE — THERE IS NOTHING ELSE"
+  if (snapshot && revealPhase === "geocities") {
     return (
       <div className="min-h-screen flex flex-col">
         <div className="flex-1">
           <GeoCitiesReveal snapshot={snapshot} onRestart={handleReset} />
         </div>
-        <div className="bg-[#0B1120] border-t border-[#263348] px-4 py-3 no-print">
-          <div className="max-w-5xl mx-auto">
-            <JudgeToolkit
-              variant="dark"
-              busyAction={busyJudgeAction}
-              burstMessage={burstMessage}
-              onSimulateBot={handleSimulateBot}
-              onSummonBurst={handleSummonBurst}
-              onReset={handleReset}
-            />
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  // Act II: Department of Cursor Affairs Bureau Console
-  if (
-    snapshot &&
-    currentStatus !== "idle" &&
-    currentStatus !== "debouncing" &&
-    currentStatus !== "rejected_bot"
-  ) {
-    return (
-      <div className="min-h-screen bg-[#0B1120] text-[#F1F5F9] flex flex-col">
-        {errorBanner ? (
-          <div
-            role="alert"
-            className="bg-[#EF4444]/15 border-b border-[#EF4444]/40 text-[#FECACA] px-4 py-2 text-sm text-center"
-          >
-            {errorBanner}
-          </div>
-        ) : null}
-        <div className="flex-1">
-          <BureauDashboard
+        <footer className="bg-[#0B1120] border-t border-[#263348] px-4 py-3 no-print">
+          <WorkflowInspectorDrawer
             snapshot={snapshot}
             stats={stats}
-            muted={muted}
-            isSubmittingRitual={isSubmittingRitual}
-            isCancelling={isCancelling}
-            isConfirmingDoubleCheck={isConfirmingDoubleCheck}
-            onToggleMute={() => setMuted((prev) => !prev)}
-            onCompleteRitual={handleCompleteRitual}
-            onCancelRobot={handleCancelRobot}
-            onConfirmDoubleCheck={handleConfirmDoubleCheck}
-            onReset={handleReset}
-          />
-        </div>
-        <footer className="border-t border-[#263348] bg-[#0B1120] px-4 py-4 no-print">
-          <div className="max-w-6xl mx-auto">
-            <JudgeToolkit
-              variant="dark"
-              busyAction={busyJudgeAction}
-              burstMessage={burstMessage}
-              onSimulateBot={handleSimulateBot}
-              onSummonBurst={handleSummonBurst}
-              onReset={handleReset}
-            />
-          </div>
-        </footer>
-      </div>
-    );
-  }
-
-  // Act I: Innocent Minimalist Modern Security Gate
-  return (
-    <div className="min-h-screen bg-[#F8FAFC] text-[#0F172A] flex flex-col">
-      {errorBanner ? (
-        <div
-          role="alert"
-          className="bg-[#FEF2F2] border-b border-[#FECACA] text-[#991B1B] px-4 py-2 text-sm text-center"
-        >
-          {errorBanner}
-        </div>
-      ) : null}
-      <div className="flex-1 flex items-center justify-center px-4 py-6">
-        <InnocentGate
-          status={currentStatus}
-          rageClickCount={localRageClicks}
-          rejectionReason={snapshot?.run.rejectionReason ?? null}
-          muted={muted}
-          onVerifyAttempt={handleVerifyAttempt}
-          onReset={handleReset}
-        />
-      </div>
-      <footer className="px-4 py-4">
-        <div className="max-w-md mx-auto">
-          <JudgeToolkit
-            variant="light"
+            variant="dark"
             busyAction={busyJudgeAction}
             burstMessage={burstMessage}
             onSimulateBot={handleSimulateBot}
             onSummonBurst={handleSummonBurst}
             onReset={handleReset}
           />
+        </footer>
+      </div>
+    );
+  }
+
+  // ALWAYS THE SAME SINGLE PLAIN WHITE VERIFICATION SCREEN (Attempt 1 + Expired Retry!)
+  const isExpiredMode =
+    revealPhase === "expired-gate" || revealPhase === "express-recheck";
+
+  return (
+    <div className="min-h-screen bg-[#F8FAFC] text-[#0F172A] flex flex-col">
+      {errorBanner && (
+        <div
+          role="alert"
+          className="bg-[#FEF2F2] border-b border-[#FECACA] text-[#991B1B] px-4 py-2 text-sm text-center"
+        >
+          {errorBanner}
         </div>
+      )}
+
+      <div className="flex-1 flex items-center justify-center px-4 py-8">
+        <CaptchaVerificationGate
+          status={currentStatus}
+          snapshot={snapshot}
+          rageClickCount={localRageClicks}
+          expiredNotice={isExpiredMode}
+          expressRetryActive={revealPhase === "express-recheck"}
+          muted={muted}
+          isSubmittingRitual={isSubmittingRitual}
+          isCancelling={isCancelling}
+          isConfirmingDoubleCheck={isConfirmingDoubleCheck}
+          onToggleMute={() => setMuted((prev) => !prev)}
+          onVerifyAttempt={handleVerifyAttempt}
+          onExpressRetryClick={handleExpressRetryClick}
+          onCompleteRitual={handleCompleteRitual}
+          onCancelRobot={handleCancelRobot}
+          onConfirmDoubleCheck={handleConfirmDoubleCheck}
+          onReset={handleReset}
+        />
+      </div>
+
+      <footer className="px-4 py-4 no-print">
+        <WorkflowInspectorDrawer
+          snapshot={snapshot}
+          stats={stats}
+          variant="light"
+          busyAction={busyJudgeAction}
+          burstMessage={burstMessage}
+          onSimulateBot={handleSimulateBot}
+          onSummonBurst={handleSummonBurst}
+          onReset={handleReset}
+        />
       </footer>
     </div>
   );

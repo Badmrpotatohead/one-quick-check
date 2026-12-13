@@ -8,9 +8,12 @@ export type UltraHdVault3DProps = {
   onComplete: () => void;
   caseNumber: string;
   checkmarkSerial: string | null;
+  mode?: "full-unlock" | "fakeout-expire";
 };
 
-const DURATION_MS = 3100;
+const FULL_DURATION_MS = 3100;
+const FAKEOUT_CLIMB_MS = 2300;
+const FAKEOUT_HOLD_MS = 1150;
 
 const TELEMETRY_MESSAGES: ReadonlyArray<{ threshold: number; label: string }> = [
   { threshold: 0, label: "Compiling 8K Legal Shaders..." },
@@ -55,6 +58,7 @@ export function UltraHdVault3D({
   onComplete,
   caseNumber,
   checkmarkSerial,
+  mode = "full-unlock",
 }: UltraHdVault3DProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -62,6 +66,7 @@ export function UltraHdVault3D({
   const completedRef = useRef(false);
 
   const [progress, setProgress] = useState(0);
+  const [expiredFlash, setExpiredFlash] = useState(false);
   const [fallbackReason, setFallbackReason] = useState<
     "none" | "reduced-motion" | "no-webgl"
   >("none");
@@ -73,29 +78,47 @@ export function UltraHdVault3D({
   const triggerComplete = useCallback(() => {
     if (completedRef.current) return;
     completedRef.current = true;
-    setProgress(100);
+    if (mode === "full-unlock") {
+      setProgress(100);
+    }
     onCompleteRef.current();
-  }, []);
+  }, [mode]);
 
   useEffect(() => {
     completedRef.current = false;
+    setExpiredFlash(false);
+    setProgress(0);
     const startTime = performance.now();
+    const isFakeout = mode === "fakeout-expire";
+    const totalDuration = isFakeout
+      ? FAKEOUT_CLIMB_MS + FAKEOUT_HOLD_MS
+      : FULL_DURATION_MS;
 
     const progressTimer = window.setInterval(() => {
       const elapsed = performance.now() - startTime;
-      const pct = Math.min(100, Math.round((elapsed / DURATION_MS) * 100));
-      setProgress(pct);
+      if (isFakeout) {
+        if (elapsed >= FAKEOUT_CLIMB_MS) {
+          setProgress(94);
+          setExpiredFlash(true);
+        } else {
+          const pct = Math.min(94, Math.round((elapsed / FAKEOUT_CLIMB_MS) * 94));
+          setProgress(pct);
+        }
+      } else {
+        const pct = Math.min(100, Math.round((elapsed / FULL_DURATION_MS) * 100));
+        setProgress(pct);
+      }
     }, 45);
 
     const completeTimer = window.setTimeout(() => {
       triggerComplete();
-    }, DURATION_MS);
+    }, totalDuration);
 
     return () => {
       window.clearInterval(progressTimer);
       window.clearTimeout(completeTimer);
     };
-  }, [triggerComplete]);
+  }, [mode, triggerComplete]);
 
   useEffect(() => {
     const prefersReducedMotion =
@@ -326,10 +349,15 @@ export function UltraHdVault3D({
     let rafId = 0;
     let isDisposed = false;
 
+    const isFakeout = mode === "fakeout-expire";
+    const totalAnimDuration = isFakeout
+      ? FAKEOUT_CLIMB_MS + FAKEOUT_HOLD_MS
+      : FULL_DURATION_MS;
+
     const animate = (now: number) => {
       if (isDisposed) return;
       const elapsed = now - animStart;
-      const t = Math.min(1, elapsed / DURATION_MS);
+      const t = Math.min(1, elapsed / totalAnimDuration);
 
       // Vault slowly aligns & spins, then doors part open after 52%
       const spinPhase = easeOutCubic(Math.min(1, t / 0.65));
@@ -338,8 +366,21 @@ export function UltraHdVault3D({
       outerRing.rotation.z = Math.PI / 8 + t * Math.PI * 0.5;
       innerRim.rotation.z = Math.PI / 8 - t * Math.PI * 0.5;
 
-      const openT = Math.max(0, (t - 0.52) / 0.44);
-      const openEase = easeOutCubic(openT);
+      let openEase = 0;
+      if (isFakeout) {
+        if (elapsed < FAKEOUT_CLIMB_MS) {
+          const climbT = elapsed / FAKEOUT_CLIMB_MS;
+          openEase = easeOutCubic(Math.max(0, (climbT - 0.55) / 0.45)) * 0.48;
+        } else {
+          // Slam doors shut when token expires!
+          const slamT = Math.min(1, (elapsed - FAKEOUT_CLIMB_MS) / 260);
+          openEase = (1 - easeOutCubic(slamT)) * 0.48;
+        }
+      } else {
+        const openT = Math.max(0, (t - 0.52) / 0.44);
+        openEase = easeOutCubic(openT);
+      }
+
       leftDoor.position.x = -openEase * 2.35;
       rightDoor.position.x = openEase * 2.35;
 
@@ -364,9 +405,11 @@ export function UltraHdVault3D({
       canvas.removeEventListener("webglcontextlost", handleContextLost);
       disposeSceneResources(scene, activeRenderer);
     };
-  }, []);
+  }, [mode]);
 
-  const currentTelemetry = getTelemetryLabel(progress);
+  const currentTelemetry = expiredFlash
+    ? "ERROR: Verification token expired at 94% — returning to gate..."
+    : getTelemetryLabel(progress);
   const usingFallback = fallbackReason !== "none";
 
   return (
@@ -464,12 +507,18 @@ export function UltraHdVault3D({
             <p
               role="status"
               aria-live="polite"
-              className="font-mono text-xs sm:text-sm text-[#38BDF8] truncate"
+              className={`font-mono text-xs sm:text-sm truncate ${
+                expiredFlash ? "text-[#FCA5A5] font-semibold" : "text-[#38BDF8]"
+              }`}
             >
               {currentTelemetry}
             </p>
-            <span className="font-mono text-sm sm:text-base font-semibold text-[#F1F5F9] tabular-nums shrink-0">
-              {progress}%
+            <span
+              className={`font-mono text-sm sm:text-base font-semibold tabular-nums shrink-0 ${
+                expiredFlash ? "text-[#EF4444]" : "text-[#F1F5F9]"
+              }`}
+            >
+              {expiredFlash ? "EXPIRED" : `${progress}%`}
             </span>
           </div>
 
@@ -482,7 +531,9 @@ export function UltraHdVault3D({
             className="w-full h-2.5 rounded-full bg-[#1E293B] border border-[#263348] overflow-hidden"
           >
             <div
-              className="h-full bg-[#38BDF8] transition-[width] duration-75 ease-out"
+              className={`h-full transition-[width] duration-75 ease-out ${
+                expiredFlash ? "bg-[#EF4444]" : "bg-[#38BDF8]"
+              }`}
               style={{ width: `${progress}%` }}
             />
           </div>
