@@ -12,7 +12,7 @@ export const legacyTuringNotary = inngest.createFunction(
     id: "legacy-turing-notary",
     name: "Legacy Turing Notary (Day 3 Invoke + RetryAfterError)",
     triggers: [notaryRequested],
-    retries: 8,
+    retries: 4,
   },
   async ({ event, step, attempt }) => {
     const { runId, caseNumber } = event.data;

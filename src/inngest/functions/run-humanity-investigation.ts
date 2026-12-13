@@ -38,7 +38,7 @@ export const runHumanityInvestigation = inngest.createFunction(
     name: "Run Humanity Investigation (Core Orchestrator)",
     triggers: [investigationRequested],
     concurrency: [
-      { limit: 12 },
+      { limit: 5 },
       { key: "event.data.sessionId", limit: 1 },
     ],
     priority: {
@@ -88,8 +88,8 @@ export const runHumanityInvestigation = inngest.createFunction(
         }),
         updatePrimitiveTrace(runId, 6, {
           state: "executed",
-          note: "Global limit (12) + per-session lane (1) enforced.",
-          meta: { globalLimit: 12, sessionLimit: 1 },
+          note: "Global limit (5) + per-session lane (1) enforced.",
+          meta: { globalLimit: 5, sessionLimit: 1 },
         }),
         updatePrimitiveTrace(runId, 10, {
           state: "executed",
@@ -107,7 +107,7 @@ export const runHumanityInvestigation = inngest.createFunction(
         executionState: "executed",
         thinkingVerb: pickThinkingVerb(1),
         headline: `Opened Case ${run.caseNumber} (${priorityTier})`,
-        detail: `Checkpointed intake for ${run.guestAlias}. Priority=${priorityTier}, Concurrency=12 global / 1 per session.`,
+        detail: `Checkpointed intake for ${run.guestAlias}. Priority=${priorityTier}, Concurrency=5 global / 1 per session.`,
       });
 
       return {

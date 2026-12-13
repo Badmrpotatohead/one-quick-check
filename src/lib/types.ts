@@ -205,7 +205,7 @@ export const PRIMITIVE_CATALOG: ReadonlyArray<{
     slug: "concurrency-keys",
     label: "Concurrency Keys",
     functionId: "run-humanity-investigation",
-    defaultNote: "Per-session step execution lane (limit 1) + global lane cap (limit 12).",
+    defaultNote: "Per-session step execution lane (limit 1) + global lane cap (limit 5).",
   },
   {
     day: 7,
