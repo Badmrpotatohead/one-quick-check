@@ -23,7 +23,7 @@ import {
   Volume2,
   VolumeX,
 } from "lucide-react";
-import { HydrantGridChallenge } from "@/components/HydrantGridChallenge";
+import { ColorGridChallenge } from "@/components/ColorGridChallenge";
 import {
   playRubberChickenSqueak,
   playStampThud,
@@ -113,6 +113,8 @@ export function CaptchaVerificationGate({
   const [expressIdx, setExpressIdx] = useState(0);
   const [localClicks, setLocalClicks] = useState(0);
   const [hydrantCleared, setHydrantCleared] = useState(false);
+  const [revealedTurns, setRevealedTurns] = useState(0);
+  const [stampRevealed, setStampRevealed] = useState(false);
   const [tripleLoginChecked, setTripleLoginChecked] = useState(false);
   const [tribunalAcknowledged, setTribunalAcknowledged] = useState(false);
   const [tripleLoginSworn, setTripleLoginSworn] = useState(false);
@@ -157,6 +159,8 @@ export function CaptchaVerificationGate({
   // Reset per-run interaction state when run changes or resets
   useEffect(() => {
     setHydrantCleared(false);
+    setRevealedTurns(0);
+    setStampRevealed(false);
     setTripleLoginChecked(false);
     setTribunalAcknowledged(false);
     setTripleLoginSworn(false);
@@ -218,11 +222,11 @@ export function CaptchaVerificationGate({
   }, [status]);
 
   useEffect(() => {
-    if (run?.tribunalOverridden && !stampedOverrideRef.current) {
+    if (stampRevealed && !stampedOverrideRef.current) {
       stampedOverrideRef.current = true;
       playStampThud(mutedRef.current);
     }
-  }, [run?.tribunalOverridden]);
+  }, [stampRevealed]);
 
   useEffect(() => {
     if (status === "awaiting_double_check" && !chimePlayedRef.current) {
@@ -447,7 +451,7 @@ export function CaptchaVerificationGate({
     if (status === "debouncing") return INTAKE_VERBS[verbIdx];
     if (status === "investigating") {
       if (!hydrantCleared) {
-        return "Complete the visual object check below while we audit your cursor...";
+        return "Complete the color calibration check below while we audit your cursor...";
       }
       if (run?.notaryStatus === "retrying") {
         return "Notary stamp out of digital ink — reloading cartridge (2s)...";
@@ -462,7 +466,7 @@ export function CaptchaVerificationGate({
     }
     if (status === "awaiting_ritual") {
       if (!hydrantCleared) {
-        return "Complete the visual object check below to continue...";
+        return "Complete the color calibration check below to continue...";
       }
       if (!tribunalAcknowledged && tribunal.length > 0) {
         return "Reviewer verdict overruled — review transcript below to continue.";
@@ -519,6 +523,40 @@ export function CaptchaVerificationGate({
         run?.notaryStatus === "notarized" ||
         run?.notaryStatus === "retrying")) ||
       (status === "awaiting_ritual" && tribunal.length > 0));
+
+  // Progressive turn-by-turn reveal so the two-AI debate ALWAYS plays out live in real time!
+  useEffect(() => {
+    if (!showReviewerPopover) return;
+    if (revealedTurns < tribunal.length) {
+      const delayMs = revealedTurns === 0 ? 750 : 1450;
+      const timer = window.setTimeout(() => {
+        setRevealedTurns((prev) => Math.min(tribunal.length, prev + 1));
+      }, delayMs);
+      return () => window.clearTimeout(timer);
+    }
+    if (
+      revealedTurns >= 4 &&
+      run?.tribunalOverridden &&
+      !stampRevealed
+    ) {
+      const stampTimer = window.setTimeout(() => {
+        setStampRevealed(true);
+      }, 900);
+      return () => window.clearTimeout(stampTimer);
+    }
+  }, [
+    showReviewerPopover,
+    revealedTurns,
+    tribunal.length,
+    run?.tribunalOverridden,
+    stampRevealed,
+  ]);
+
+  const visibleTribunal = tribunal.slice(0, revealedTurns);
+  const isTribunalStillPlaying =
+    showReviewerPopover &&
+    (revealedTurns < Math.max(4, tribunal.length) ||
+      (Boolean(run?.tribunalOverridden) && !stampRevealed));
 
   return (
     <div
@@ -679,9 +717,9 @@ export function CaptchaVerificationGate({
           </div>
         )}
 
-        {/* CHALLENGE 1: 3x3 VISUAL FIRE HYDRANT CAPTCHA (ZERO HYDRANTS + CHICKEN SQUAWK AUDIO!) */}
+        {/* CHALLENGE 1: 3x3 PEDANTIC OFF-RED VISUAL CAPTCHA (+ CHICKEN SQUAWK AUDIO!) */}
         {showHydrantChallenge && (
-          <HydrantGridChallenge
+          <ColorGridChallenge
             muted={muted}
             onComplete={() => setHydrantCleared(true)}
           />
@@ -761,53 +799,44 @@ export function CaptchaVerificationGate({
                 </div>
               )}
 
-              {/* Live 4-turn AI debate */}
+              {/* Live 4-turn AI debate playing out turn by turn in real time */}
               <div className="space-y-2">
-                {tribunal.length === 0 ? (
-                  <div className="flex items-center gap-2 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-3 text-xs text-[#475569]">
-                    <Loader2 className="h-3.5 w-3.5 animate-spin text-[#2563EB]" />
-                    <span className="font-mono">{INTAKE_VERBS[verbIdx]}</span>
-                  </div>
-                ) : (
-                  tribunal.map((msg) => {
-                    const isProsecutor = msg.speaker === "prosecutor";
-                    return (
-                      <div
-                        key={msg.turnNumber}
-                        className={`rounded-lg border px-3 py-2 text-xs leading-relaxed ${
-                          isProsecutor
-                            ? "border-[#FECACA] bg-[#FEF2F2] text-[#7F1D1D]"
-                            : "border-[#BFDBFE] bg-[#EFF6FF] text-[#1E3A8A]"
-                        }`}
-                      >
-                        <div className="mb-0.5 flex items-center justify-between gap-2 font-mono text-[11px] font-semibold">
-                          <span className="inline-flex items-center gap-1">
-                            {isProsecutor ? (
-                              <ShieldAlert className="h-3 w-3" aria-hidden="true" />
-                            ) : (
-                              <Scale className="h-3 w-3" aria-hidden="true" />
-                            )}
-                            {msg.speakerLabel}
-                          </span>
-                          <span className="opacity-75">Turn {msg.turnNumber}/4</span>
-                        </div>
-                        <p className="text-[#0F172A]">{msg.content}</p>
+                {visibleTribunal.map((msg) => {
+                  const isProsecutor = msg.speaker === "prosecutor";
+                  return (
+                    <div
+                      key={msg.turnNumber}
+                      className={`rounded-lg border px-3 py-2 text-xs leading-relaxed ${
+                        isProsecutor
+                          ? "border-[#FECACA] bg-[#FEF2F2] text-[#7F1D1D]"
+                          : "border-[#BFDBFE] bg-[#EFF6FF] text-[#1E3A8A]"
+                      }`}
+                    >
+                      <div className="mb-0.5 flex items-center justify-between gap-2 font-mono text-[11px] font-semibold">
+                        <span className="inline-flex items-center gap-1">
+                          {isProsecutor ? (
+                            <ShieldAlert className="h-3 w-3" aria-hidden="true" />
+                          ) : (
+                            <Scale className="h-3 w-3" aria-hidden="true" />
+                          )}
+                          {msg.speakerLabel}
+                        </span>
+                        <span className="opacity-75">Turn {msg.turnNumber}/4</span>
                       </div>
-                    );
-                  })
-                )}
-
-                {tribunal.length > 0 &&
-                  tribunal.length < 4 &&
-                  !run?.tribunalOverridden && (
-                    <div className="flex items-center gap-2 px-1 py-1 font-mono text-xs text-[#475569]">
-                      <Loader2 className="h-3.5 w-3.5 animate-spin text-[#2563EB]" />
-                      <span>{INTAKE_VERBS[verbIdx]}</span>
+                      <p className="text-[#0F172A]">{msg.content}</p>
                     </div>
-                  )}
+                  );
+                })}
+
+                {isTribunalStillPlaying && (
+                  <div className="flex items-center gap-2 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2.5 font-mono text-xs text-[#475569]">
+                    <Loader2 className="h-3.5 w-3.5 animate-spin text-[#2563EB]" />
+                    <span>{INTAKE_VERBS[verbIdx]}</span>
+                  </div>
+                )}
               </div>
 
-              {run?.tribunalOverridden && (
+              {stampRevealed && run?.tribunalOverridden && (
                 <div className="space-y-3">
                   <div className="animate-stamp-slam rounded-lg border-2 border-[#DC2626] bg-[#FEF2F2] px-3 py-2 text-center font-mono text-xs font-bold uppercase tracking-wide text-[#B91C1C]">
                     VERDICT IGNORED (STAFFING SHORTAGE) — ADDITIONAL CHALLENGE REQUIRED
