@@ -22,3 +22,12 @@ Append entries here after every prompt ships. See CLAUDE.md for format.
 **Commit:** merged as 359eb45 (PR #3)
 **Files changed:** src/app/api/runs/[runId]/guestbook/route.ts, src/lib/guestbook.ts, src/components/GeoCitiesReveal.tsx, src/components/HumanCertificate.tsx, src/db/schema.ts, src/db/migrate.ts, src/lib/bureau.ts, src/lib/types.ts
 **Notes:** Added nullable `verified_humans.signed_name` to the live database by hand (also in migrate.ts). On production the form renders and a refused name shows its error; a successful signature was not submitted, because entries are permanent and public. The profanity filter is strict and refuses some innocent names (e.g. "Scunthorpe"). `verify:workflows` not run.
+
+## PROMPT #4 — Contest polish (private guestbook names, automatic load crowd, share card, README)
+**Status:** ✅ Shipped
+**Date:** 2026-12-13
+**Commit:** c5368f6
+**Files changed:** src/lib/bureau.ts, src/lib/tribunal.ts, src/components/CaptchaVerificationGate.tsx, src/components/GeoCitiesReveal.tsx, src/components/PrimitiveProofReceipt.tsx, src/app/page.tsx, src/app/layout.tsx, src/app/opengraph-image.tsx, src/app/api/judge/summon/route.ts, README.md, docs/share-card.png
+**Notes:** Typed guestbook names are now private to the signer. The synthetic crowd is summoned after the visitor's run is certified (not during it) so it cannot slow the visitor's own check; the visitor's own row therefore still reads "Batch of 1" while the crowd's rows show multi-row batches. No README recording was made. `npm run verify:workflows` still not run (needs the local Inngest dev server).
+
+---

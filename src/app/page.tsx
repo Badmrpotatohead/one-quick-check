@@ -53,6 +53,7 @@ export default function HomePage() {
   const expressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const activeRunIdRef = useRef<string | null>(null);
   const fakeoutTriggeredForRunRef = useRef<string | null>(null);
+  const crowdSummonedForRunRef = useRef<string | null>(null);
 
   useEffect(() => {
     const existing = window.sessionStorage.getItem("oqc_session_id");
@@ -318,9 +319,15 @@ export default function HomePage() {
         setBurstMessage("Failed to summon synthetic applicants.");
         return;
       }
-      const data = (await res.json()) as { count: number };
+      const data = (await res.json()) as {
+        count: number;
+        skipped?: boolean;
+        retryInSeconds?: number;
+      };
       setBurstMessage(
-        `Summoned ${data.count} synthetic applicants (6 VIP clumsy, 6 economy) across Concurrency, Priority, Throttle, and Batching.`,
+        data.skipped
+          ? `The Bureau is still processing the last crowd. Try again in ${data.retryInSeconds ?? 8}s.`
+          : `Summoned ${data.count} synthetic applicants (6 VIP clumsy, 6 economy) across Concurrency, Priority, Throttle, and Batching.`,
       );
       void fetchStats();
       if (activeRunIdRef.current) {
@@ -426,6 +433,38 @@ export default function HomePage() {
   }, [runId, isConfirmingDoubleCheck, fetchRunSnapshot]);
 
   const currentStatus: RunStatus | "idle" = snapshot?.run.status ?? localStatus;
+
+  // Once the visitor's own run is certified, summon a synthetic crowd behind it
+  // so concurrency, throttling, priority and multi-row batching all run under
+  // load without anyone opening the toolkit. The server allows one crowd per 45s
+  // however many visitors ask. It fires after the visitor's run has finished, so
+  // the crowd never slows their own check.
+  useEffect(() => {
+    if (!runId || currentStatus !== "unlocked") return;
+    if (snapshot?.run.isSynthetic) return;
+    if (crowdSummonedForRunRef.current === runId) return;
+    crowdSummonedForRunRef.current = runId;
+    void fetch("/api/judge/summon", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ auto: true }),
+    }).catch(() => {
+      // The crowd is a bonus; the visitor's own run does not depend on it.
+    });
+  }, [runId, currentStatus, snapshot?.run.isSynthetic]);
+
+  // Polling stops once a run is terminal, so refresh the guestbook when the
+  // reveal opens and twice more as the crowd's batches land.
+  useEffect(() => {
+    if (revealPhase !== "geocities" || !runId) return;
+    void fetchRunSnapshot(runId);
+    const timers = [5000, 11000].map((delayMs) =>
+      setTimeout(() => {
+        if (activeRunIdRef.current === runId) void fetchRunSnapshot(runId);
+      }, delayMs),
+    );
+    return () => timers.forEach((timer) => clearTimeout(timer));
+  }, [revealPhase, runId, fetchRunSnapshot]);
 
   // Attempt 1 Fakeout: 3D Vault climbs to 94% -> slams shut ("EXPIRED") -> returns to unchecked white box!
   if (snapshot && revealPhase === "vault-fakeout") {

@@ -164,10 +164,10 @@ export function PrimitiveProofReceipt({
           break;
         case 6:
           pushPillIfMissing("sessionLaneCap", "1");
-          pushPillIfMissing("globalLaneCap", "12");
+          pushPillIfMissing("globalLaneCap", "5");
           if (!run.isSynthetic) {
             armedBranchNote =
-              "Multi-applicant queue contention triggerable via Judge's Toolkit -> Summon 12 Synthetic Applicants";
+              "A crowd of 12 synthetic applicants is summoned behind each certified visitor (one crowd per 45s) and queues through these same lanes; summon another from the Judge's Toolkit";
           }
           break;
         case 7:
@@ -194,7 +194,7 @@ export function PrimitiveProofReceipt({
           pushPillIfMissing("priorityTier", run.priorityTier);
           if (!run.isSynthetic) {
             armedBranchNote =
-              "Priority leapfrogging (+120s over synthetic traffic) observable via Summon 12 Synthetic Applicants";
+              "The synthetic crowd summoned behind this run is half vip-clumsy (+120s) and half economy-suspicious, so the queue reorders by this same rule";
           }
           break;
         case 11:
@@ -204,7 +204,7 @@ export function PrimitiveProofReceipt({
           }
           if ((verifiedHuman?.batchSize ?? 1) === 1) {
             armedBranchNote =
-              "Single-row flush executed (batchSize: 1) · multi-row batching fires under Summon 12 Synthetic Applicants or live crowd";
+              "Single-row flush executed (batchSize: 1) · the synthetic crowd summoned behind this run flushes in multi-row batches: see the Synthetic rows in the guestbook";
           }
           break;
         case 12:
