@@ -816,7 +816,7 @@ export function CaptchaVerificationGate({
                 <h2 className="text-sm font-semibold">
                   Reviewer Dispute Inconclusive — Confirm Accounts
                 </h2>
-                <span className="rounded bg-[#1D4ED8] px-2 py-0.5 font-mono text-[11px]">
+                <span className="shrink-0 whitespace-nowrap rounded bg-[#1D4ED8] px-2 py-0.5 font-mono text-[11px]">
                   Step 1 of 2
                 </span>
               </div>
@@ -826,7 +826,7 @@ export function CaptchaVerificationGate({
             </div>
 
             <div className="p-4 space-y-3">
-              <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+              <div className="flex flex-wrap gap-2">
                 {[
                   { label: "Pretend Google", icon: Globe },
                   { label: "Pretend GitHub", icon: Code2 },
@@ -834,16 +834,16 @@ export function CaptchaVerificationGate({
                 ].map(({ label, icon: Icon }) => (
                   <div
                     key={label}
-                    className={`flex items-center gap-2 rounded-lg border px-2.5 py-2 text-xs font-medium transition-colors ${
+                    className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium whitespace-nowrap transition-colors ${
                       tripleLoginChecked
                         ? "border-[#86EFAC] bg-[#F0FDF4] text-[#166534]"
                         : "border-[#E2E8F0] bg-[#F8FAFC] text-[#475569]"
                     }`}
                   >
                     <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                    <span className="truncate">{label}</span>
+                    <span>{label}</span>
                     {tripleLoginChecked && (
-                      <Check className="ml-auto h-3.5 w-3.5 shrink-0 text-[#16A34A]" />
+                      <Check className="h-3.5 w-3.5 shrink-0 text-[#16A34A]" />
                     )}
                   </div>
                 ))}
@@ -884,7 +884,7 @@ export function CaptchaVerificationGate({
                 <h2 className="text-sm font-semibold">
                   Final Acoustic Check: Squeak Bartholomew
                 </h2>
-                <span className="rounded bg-[#1D4ED8] px-2 py-0.5 font-mono text-[11px]">
+                <span className="shrink-0 whitespace-nowrap rounded bg-[#1D4ED8] px-2 py-0.5 font-mono text-[11px]">
                   Step 2 of 2
                 </span>
               </div>
