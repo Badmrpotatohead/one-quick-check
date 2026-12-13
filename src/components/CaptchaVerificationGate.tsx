@@ -586,6 +586,26 @@ export function CaptchaVerificationGate({
     }
   }, [showReviewerPopover, hasNextTurn, revealedTurns, readyForStamp]);
 
+  // Keep the newest turn, then the stamp and its Continue button, on screen:
+  // the card grows past short viewports and the punchline used to land below the fold.
+  const tribunalTailRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    if (!showReviewerPopover) return;
+    if (revealedTurns === 0 && !stampRevealed) return;
+    const node = tribunalTailRef.current;
+    if (!node) return;
+    const reduceMotion = window.matchMedia(
+      "(prefers-reduced-motion: reduce)",
+    ).matches;
+    const frame = window.requestAnimationFrame(() => {
+      node.scrollIntoView({
+        behavior: reduceMotion ? "auto" : "smooth",
+        block: "nearest",
+      });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [showReviewerPopover, revealedTurns, stampRevealed, status]);
+
   const visibleTribunal = tribunal.slice(0, revealedTurns);
   const isTribunalStillPlaying =
     showReviewerPopover &&
@@ -891,6 +911,11 @@ export function CaptchaVerificationGate({
                   )}
                 </div>
               )}
+              <div
+                ref={tribunalTailRef}
+                aria-hidden="true"
+                className="h-px scroll-mb-6"
+              />
             </div>
           </section>
         )}
