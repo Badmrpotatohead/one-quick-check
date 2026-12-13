@@ -1,11 +1,53 @@
 # One Quick Check
 
-> **Inngest × CodeTV — *12 Days of [weird] Workflows* Build-a-Thon Submission**  
-> **Internal Codename:** *The Gate IS the Entry* · **Contest Rule 4 Certified:** Zero real poultry were harmed during the making of this checkbox.
+[![The gate. It reads: Human Verification Required. I am not a robot.](docs/share-card.png)](https://one-quick-check.vercel.app)
 
-**One Quick Check** uses all **12 Inngest TypeScript SDK v4 durable workflow primitives** to overengineer checking a single **`[ ] I am not a robot`** checkbox.
+**Try it: [one-quick-check.vercel.app](https://one-quick-check.vercel.app)**
 
-First-time visitors see an ordinary, clinical white security gate (`Human Verification Required`). The moment they click the box, **they never leave the verification screen**: one escalating CAPTCHA challenge popover at a time takes over the card—whimsical thinking statuses spinning inside the box, a pedantic 3×3 **"Select all squares that are pure red"** grid where every square is slightly off-red (complete with a headphones audio button that just plays a barnyard chicken squawk), a live turn-by-turn two-AI reviewer dispute debating their real mouse trajectory before being stamped `VERDICT IGNORED`, a fake triple-login wall, **Bartholomew the Senior Rubber Chicken**, a 5-second existential cooling-off countdown, and a post-success *"Did you MEAN to succeed?"* double-check. When the pompous procedural 3D vault hits 94%, it slams shut and snaps right back to an unchecked box claiming **"Verification expired while loading your submission. Please verify again."** Clicking a second time finally blasts open the 3D vault onto a **1997 GeoCities** page admitting there was never anything behind the checkbox. All 12 live Inngest primitives and judge test controls stay tucked cleanly inside the collapsed **`Inspect Workflow (12 Primitives)`** footer drawer so nothing ruins the deadpan illusion.
+An entry for the Inngest × CodeTV *12 Days of [weird] Workflows* Build-a-Thon.
+
+It does one simple thing: it ticks an **`[ ] I am not a robot`** checkbox. Ticking it takes all **12 Inngest primitives**, two AI reviewers who argue about your mouse, a rubber chicken named Bartholomew, and about a minute.
+
+Play it before you read on. Everything below is spoilers.
+
+> Contest Rule 4 certified: zero real poultry were harmed in the making of this checkbox.
+
+---
+
+## What happens (spoilers)
+
+You never leave the verification card. One click starts one workflow, and each stage is a real Inngest primitive firing against your own click:
+
+1. **The click.** The checkbox refuses to tick. Rage-clicks are debounced into one filing.
+2. **The colour test.** "Select all squares that are pure red." None are. Each wrong pick is rejected by name and hex code. The audio button plays a chicken.
+3. **The reviewers.** Two AI agents argue, live and turn by turn, about your real cursor path and colour picks. Their verdict is stamped `VERDICT IGNORED (STAFFING SHORTAGE)`.
+4. **The accounts.** Swear you own a Pretend Google account, a Pretend GitHub account and a library card. Each one reports back.
+5. **Bartholomew.** Hold to squeak the Senior Rubber Chicken. The workflow waits on that event.
+6. **The cooling-off.** A 5-second sleep with a button to confess you might be a robot, which cancels the run.
+7. **The double-check.** "Did you MEAN to succeed?"
+8. **The vault.** A pompous 3D loader reaches 94%, slams shut, and sends you back to an unchecked box: "Verification expired."
+9. **The reveal.** The second click opens a 1997 GeoCities page admitting there was never anything behind the checkbox. Its guest book, hit counter, certificate and 12-primitive proof receipt are all fed by the real run.
+
+The live state of all 12 primitives stays in a collapsed **`Inspect Workflow`** drawer in the footer, so nothing spoils the deadpan gate.
+
+## One click, one workflow
+
+Inngest attaches debounce, throttling and batching to a function, not to a step, so each of those gets its own small function. They are all links in one chain that a single click sets off:
+
+```mermaid
+flowchart LR
+  click([One click]) --> intake["intake-click<br/>Day 8 debounce<br/>Day 2 fail fast"]
+  intake --> main["run-humanity-investigation<br/>Day 1 durable steps<br/>Day 6 concurrency keys<br/>Day 10 priority"]
+  main -->|"Day 9 fan-out"| forensics["run-forensic-inspector ×3<br/>audit-fax-machine-permit (Day 2)"]
+  main -->|"Day 3 invoke"| notary["legacy-turing-notary"]
+  main -->|"Day 12 experiment + scores"| reviewers["two-AI reviewer dispute"]
+  main -->|"Day 4 wait for event"| ritual["colour test, Bartholomew, double-check"]
+  main -->|"Day 5 sleep + cancelOn"| cooling["5s cooling-off"]
+  main -->|"Day 3 invoke"| mint["mint-green-checkmark<br/>Day 7 throttle"]
+  main --> batch["batch-certify-humans<br/>Day 11 batching"]
+  main -.->|"Day 12 deferred score"| scorer["survival-scorer"]
+  batch --> reveal([GeoCities reveal])
+```
 
 ---
 
@@ -17,10 +59,12 @@ First-time visitors see an ordinary, clinical white security gate (`Human Verifi
    - Watch the **Two-AI Reviewer Dispute** play out turn by turn in real time before being overruled (`VERDICT IGNORED`), then complete **Day 4 Wait for Event** via the Parody Triple-Login + **Bartholomew's Ceremonial Altar** (hold Spacebar / type `SQUEAK` on desktop, or press-and-hold on touch).
    - Wait out the 5-second **Day 5 Existential Cooling-Off** sleep, confirm the post-success **"Wait—did you MEAN to succeed?"** double-check, survive the **94% Verification Expired** fakeout on Attempt 1, click the box one last time to open the procedural Three.js **"Ultra-HD Contest Entry Graphics"** vault, and land on the **1997 GeoCities Reveal**.
    - Expand **12-Primitive Proof Receipt** on the GeoCities page (or **`Inspect Workflow`** in the footer at any point) to inspect an honest breakdown of **Executed on This Run** vs. **Armed / Triggerable via Judge's Toolkit**, or open & print your **Notarized Human Certificate** signed by Bartholomew.
+   - **Load proof is automatic.** The moment your run is certified, the Bureau summons a crowd of 12 synthetic applicants behind you (one crowd per 45 seconds at most, however many people are visiting). By the time the vault opens, the guest book shows their rows tagged `Synthetic` in multi-row batches, so **Day 6 Concurrency Keys**, **Day 7 Throttling**, **Day 10 Priority** and **Day 11 Batching** all run under load on every visit.
+   - **Sign the guest book.** Once through, you can type a name. It shows on your own row and certificate only; every other visitor sees your Bureau-issued alias.
 
 2. **Judge's Toolkit (Hidden Collapsible Footer on Act I / Console):**
    - **`Simulate Bot Click`**: Fires `captcha/bot.simulated` straight into `reject-simulated-bot`, proving **Day 2 Fail Fast** (`NonRetriableError` with `retries: 0`) and immediately stamping `SUSPECTED TOASTER — 0 RETRIES`.
-   - **`Summon 12 Synthetic Applicants`**: Enqueues 12 mixed `vip-clumsy` and `economy-suspicious` synthetic runs so a solo judge can watch **Day 6 Concurrency Keys**, **Day 7 Throttling** (`20 / 5s`), **Day 10 Priority** (`+120s` messy humans jumping ahead of tidy bots), and **Day 11 Batching** (`batchSize > 1` in the GeoCities Guestbook) erupt in real time.
+   - **`Summon 12 Synthetic Applicants`**: Summons another crowd on demand (8-second cooldown). Enqueues 12 mixed `vip-clumsy` and `economy-suspicious` synthetic runs so a solo judge can watch **Day 6 Concurrency Keys**, **Day 7 Throttling** (`20 / 5s`), **Day 10 Priority** (`+120s` messy humans jumping ahead of tidy bots), and **Day 11 Batching** (`batchSize > 1` in the GeoCities Guestbook) erupt in real time.
 
 3. **Test `cancelOn` During Sleep (Day 5 + Day 12 Deferred Scorer):**
    - During the 5-second cooling-off countdown, click **`Actually, I Might Be a Robot (Cancel)`**.
@@ -39,23 +83,23 @@ All workflows use verified **Inngest TypeScript SDK v4 (`inngest@^4.8.0`)** patt
 | **03** | **Invoke** | `legacy-turing-notary` | `src/inngest/functions/legacy-turing-notary.ts` | `step.invoke(..., { function: legacyTuringNotary, data })`, `retries: 4`, `throw new RetryAfterError(..., "2s")` on `attempt === 0` | Automatic on every run: visibly reports an ink outage on attempt 1, sleeps 2s, and affixes seal on attempt 2. |
 | **04** | **Wait for Event** | `run-humanity-investigation` | `src/inngest/functions/run-humanity-investigation.ts` | Two `step.waitForEvent(...)` pauses (`captcha/ritual.completed` & `captcha/double-check.confirmed`) with Neon readiness timestamps | Complete Triple-Login + Bartholomew's Altar, then confirm the post-success double-check prompt. |
 | **05** | **Sleep & Cancel** | `run-humanity-investigation` | `src/inngest/functions/run-humanity-investigation.ts` | `step.sleep("existential-cooling-off", "5s")` + `cancelOn: [{ event: investigationCancelled, match: "data.runId" }]` | Wait 5s to pass, or click **`Actually, I Might Be a Robot (Cancel)`** mid-countdown to trigger `cancelOn`. |
-| **06** | **Concurrency Keys** | `run-humanity-investigation` | `src/inngest/functions/run-humanity-investigation.ts` & `src/db/migrate.ts` | `concurrency: [{ limit: 5 }, { key: "event.data.sessionId", limit: 1 }]` + Postgres partial unique index `idx_verification_runs_one_active_per_session` | Active on every run; visibly stressed by **Judge's Toolkit → `Summon 12 Synthetic Applicants`**. |
-| **07** | **Throttling** | `mint-green-checkmark` | `src/inngest/functions/mint-green-checkmark.ts` | `throttle: { limit: 20, period: "5s" }` | Invoked at checkmark minting; queued DMV counter appears under **`Summon 12 Synthetic Applicants`**. |
+| **06** | **Concurrency Keys** | `run-humanity-investigation` | `src/inngest/functions/run-humanity-investigation.ts` & `src/db/migrate.ts` | `concurrency: [{ limit: 5 }, { key: "event.data.sessionId", limit: 1 }]` + Postgres partial unique index `idx_verification_runs_one_active_per_session` | Active on every run; stressed by the synthetic crowd summoned behind every certified visitor, or on demand via **Judge's Toolkit → `Summon 12 Synthetic Applicants`**. |
+| **07** | **Throttling** | `mint-green-checkmark` | `src/inngest/functions/mint-green-checkmark.ts` | `throttle: { limit: 20, period: "5s" }` | Invoked at checkmark minting on every run; the automatic synthetic crowd sends 12 more through the same throttle. |
 | **08** | **Debounce** | `intake-click` | `src/inngest/functions/intake-click.ts` | `debounce: { key: "event.data.sessionId", period: "2s" }` | Rapidly click `[ ] I am not a robot` multiple times within 2s to collapse rage-clicks into 1 filing. |
 | **09** | **Fan-Out** | `run-forensic-inspector` | `src/inngest/functions/run-forensic-inspector.ts` | `step.sendEvent(...)` dispatching 3 parallel `captcha/forensic.requested` events (`cursor-wobble`, `hesitation-psychometrics`, `tos-sincerity`), `retries: 3` | Automatic on every run; 3 independent department scorecards populate concurrently. |
-| **10** | **Priority** | `run-humanity-investigation` | `src/inngest/functions/run-humanity-investigation.ts` | `priority: { run: "event.data.priorityTier == 'vip-clumsy' ? 120 : 0" }` | Messy human wobble (`vip-clumsy`) jumps +120s ahead of tidy synthetic runs during **`Summon 12 Synthetic Applicants`**. |
-| **11** | **Batching** | `batch-certify-humans` | `src/inngest/functions/batch-certify-humans.ts` | `batchEvents: { maxSize: 5, timeout: "3s" }` on `captcha/human.certified` | Writes `batch_id` and `batch_size` to `verified_humans`; shows `Batch of N` (>1) under crowd load or **`Summon 12 Synthetic Applicants`**. |
+| **10** | **Priority** | `run-humanity-investigation` | `src/inngest/functions/run-humanity-investigation.ts` | `priority: { run: "event.data.priorityTier == 'vip-clumsy' ? 120 : 0" }` | Messy human wobble (`vip-clumsy`) jumps +120s ahead of tidy runs; the automatic synthetic crowd is half of each tier, so the queue reorders on every visit. |
+| **11** | **Batching** | `batch-certify-humans` | `src/inngest/functions/batch-certify-humans.ts` | `batchEvents: { maxSize: 5, timeout: "3s" }` on `captcha/human.certified` | Writes `batch_id` and `batch_size` to `verified_humans`; shows `Batch of N` (>1) for the automatic synthetic crowd's rows in the guest book on every visit. |
 | **12** | **Agent Evals** | `survival-scorer` + `run-humanity-investigation` | `src/inngest/functions/survival-scorer.ts` & `src/inngest/client.ts` | `scoreMiddleware()`, `group.experiment("tribunal-pairing", ...)`, `step.score(...)`, `defer(...)`, and `createScorer(...)` waiting on `captcha/outcome.recorded` | 50/50 split between `cynical-compliance` and `existential-philosophy` logged in Inngest Cloud; deferred scorer resolves on unlock or cancel. |
 
 ---
 
 ## Architecture & Act Breakdown
 
-- **Single-Screen Verification Gate (`src/components/CaptchaVerificationGate.tsx` & `src/components/ColorGridChallenge.tsx`)**: Clean light-mode verification box (`Build-a-Thon Submission | Verification Required`) that silently captures real pointer telemetry (`x`, `y`, `t`, wobble variance, overshoot, dwell time, hold duration, pointer type) and keeps the visitor trapped inside escalating reCAPTCHA-style popovers: the 3×3 slightly-off-red color grid (+ chicken-squawk audio button), live turn-by-turn 2-AI reviewer dispute (Gemini Flash with a 2.2s/turn, 8s shared budget and deterministic telemetry-aware fallback), advisory red override stamp, Triple-Login wall, Bartholomew's Altar (Web Audio squeak), 5s manipulative cooling-off timer, post-success double-check, and 94% expired-session fakeout.
+- **Single-Screen Verification Gate (`src/components/CaptchaVerificationGate.tsx` & `src/components/ColorGridChallenge.tsx`)**: Clean light-mode verification box (`Build-a-Thon Submission | Verification Required`) that silently captures real pointer telemetry (`x`, `y`, `t`, wobble variance, overshoot, dwell time, hold duration, pointer type) and keeps the visitor trapped inside escalating reCAPTCHA-style popovers: the 3×3 slightly-off-red color grid (+ chicken-squawk audio button), live turn-by-turn 2-AI reviewer dispute (Gemini Flash with a 2.2s/turn, 8s shared budget and deterministic telemetry-aware fallback), advisory red override stamp, Triple-Login wall (each pretend provider reports back in turn), Bartholomew's Altar (Web Audio squeak), 5s manipulative cooling-off timer, post-success double-check, and 94% expired-session fakeout.
 - **Collapsed Workflow Inspector (`src/components/WorkflowInspectorDrawer.tsx`)**: Tucked unobtrusively beneath the verification card so judges can expand live 12-primitive execution state, global Neon bureau counters, and one-click `Simulate Bot Click` / `Summon 12 Synthetic Applicants` controls without spoiling the deadpan illusion.
 - **Act III — Procedural 3D Vault → 1997 GeoCities Reveal**:
   - `src/components/UltraHdVault3D.tsx`: 3-second procedural Three.js metallic octagonal vault + parting doors + bevelled chrome checkbox (zero external `.glb`/texture downloads, clean GPU resource disposal, automatic CSS 3D fallback when WebGL is unavailable or `prefers-reduced-motion` is enabled).
-  - `src/components/GeoCitiesReveal.tsx`: High-contrast `#000033` CSS starfield, welcome marquee, black-and-yellow `UNDER CONSTRUCTION` divider, Bartholomew portrait (`/bartholomew.jpg`), green-on-black `#00FF41` LED hit counter, auto-aliased Guestbook showing real `batchId` and `batchSize`, and classic Win95 button **`View the ACTUAL contest submission`** looping back to Act I.
+  - `src/components/GeoCitiesReveal.tsx`: High-contrast `#000033` CSS starfield, welcome marquee, black-and-yellow `UNDER CONSTRUCTION` divider, Bartholomew portrait (`/bartholomew.jpg`), green-on-black `#00FF41` LED hit counter, Guestbook showing real `batchId` and `batchSize` with Bureau-issued aliases (a visitor may sign their own row; the typed name is shown only to them), and classic Win95 button **`View the ACTUAL contest submission`** looping back to Act I.
   - `src/components/HumanCertificate.tsx`: Printable & `.txt`-downloadable cream-parchment Notarized Certificate of Verified Humanity signed by Bartholomew.
   - `src/components/PrimitiveProofReceipt.tsx`: Honest collapsible 12-Primitive Proof Receipt distinguishing executed steps from armed Judge's Toolkit branches.
 
@@ -118,4 +162,5 @@ npm run verify:workflows
 3. Connect **Inngest Cloud** to `https://<your-deployment-domain>/api/inngest` so all **9 functions** sync cleanly (note: checkpointing remains enabled; `scoreMiddleware()` powers Day 12 evals).
 4. Public traffic safety:
    - Global Bureau Stats (`GET /api/stats`) use `Cache-Control: public, s-maxage=3, stale-while-revalidate=6` backed by an `O(1)` single-row counter table (`bureau_counters`).
-   - All public guestbook handles (`guest_alias`) are server-generated comedic aliases—zero free-text user input is accepted or rendered.
+   - Every guestbook name shown to other visitors is a server-generated comedic alias (`guest_alias`). A visitor who got through may type a name, which is length-capped and filtered and is only ever served back to that visitor's own run, so nothing a stranger types reaches anyone else's screen.
+   - The synthetic crowd is rate-limited on the server (one automatic crowd per 45 seconds, 8 seconds between manual ones), so synthetic load stays flat however large the audience is.

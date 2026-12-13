@@ -277,8 +277,7 @@ export function GeoCitiesReveal({ snapshot, onRestart }: GeoCitiesRevealProps) {
               Guestbook of Certified Non-Robots
             </h2>
             <span className="font-mono text-xs text-[#FFFF00]">
-              Aliases by the Bureau · Signatures by You · Batched via Inngest
-              Day 11
+              Public aliases by the Bureau · Batched via Inngest Day 11
             </span>
           </div>
 
@@ -324,8 +323,9 @@ export function GeoCitiesReveal({ snapshot, onRestart }: GeoCitiesRevealProps) {
                 id="guestbook-name-help"
                 className="font-mono text-[11px] text-[#FFFFFF]"
               >
-                Up to {GUESTBOOK_NAME_MAX} characters. One signature per
-                verified human. Ink is permanent.
+                Up to {GUESTBOOK_NAME_MAX} characters. Ink is permanent. Only
+                you will see your name here: everyone else sees your
+                Bureau-issued alias.
               </p>
               {signError ? (
                 <p role="alert" className="font-mono text-xs text-[#FF8080]">
@@ -339,7 +339,9 @@ export function GeoCitiesReveal({ snapshot, onRestart }: GeoCitiesRevealProps) {
               className="border-2 border-[#C0C0C0] bg-[#000044] px-3 py-2 font-mono text-xs sm:text-sm text-[#00FF00]"
               style={{ borderStyle: "ridge" }}
             >
-              Signed as <span className="font-bold">{signedName}</span>. Thank
+              Signed as <span className="font-bold">{signedName}</span>. Only
+              you can see this. To the public you remain{" "}
+              <span className="font-bold">{ownEntry?.guestAlias}</span>. Thank
               you for visiting my website!!!
             </p>
           ) : null}
@@ -383,7 +385,7 @@ export function GeoCitiesReveal({ snapshot, onRestart }: GeoCitiesRevealProps) {
                         {entrySignedName ?? entry.guestAlias}
                         {entrySignedName ? (
                           <span className="ml-2 text-[11px] px-1.5 py-0.5 bg-[#000000] border border-[#FFFF00] text-[#FFFF00]">
-                            Signed
+                            Your signature
                           </span>
                         ) : null}
                         {entry.isSynthetic ? (
@@ -413,6 +415,12 @@ export function GeoCitiesReveal({ snapshot, onRestart }: GeoCitiesRevealProps) {
               </table>
             </div>
           )}
+          <p className="font-mono text-[11px] leading-relaxed text-[#FFFFFF]">
+            Rows tagged Synthetic are a crowd of 12 pretend applicants the
+            Bureau summons behind each certified human (one crowd every 45
+            seconds at most), so batching, priority, throttling and concurrency
+            all run under load. Watch the Batch Size column.
+          </p>
         </section>
 
         {/* Judge & Visitor Expandable Panels (Certificate + 12-Primitive Proof Receipt) */}

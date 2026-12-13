@@ -28,6 +28,21 @@ export const metadata: Metadata = {
   title: "Build-a-Thon Submission | Verification Required",
   description:
     "Please complete one quick human verification check before viewing this 12 Days of Workflows Build-a-Thon submission.",
+  metadataBase: new URL("https://one-quick-check.vercel.app"),
+  openGraph: {
+    title: "One Quick Check",
+    description:
+      "Human verification required. Please complete one quick check to view this Build-a-Thon submission.",
+    url: "/",
+    siteName: "One Quick Check",
+    type: "website",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "One Quick Check",
+    description:
+      "Human verification required. Please complete one quick check to view this Build-a-Thon submission.",
+  },
 };
 
 export default function RootLayout({

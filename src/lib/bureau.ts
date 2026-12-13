@@ -354,12 +354,22 @@ export async function getRunSnapshot(
         .select()
         .from(verifiedHumans)
         .orderBy(desc(verifiedHumans.id))
-        .limit(12),
+        .limit(14),
       db
         .select({ count: drizzleSql<number>`count(*)::int` })
         .from(verifiedHumans),
     ]);
-    recentHumans = recentRows.map(mapVerifiedHumanRow);
+    // A typed guestbook name is private to the visitor who typed it. Everyone
+    // else is served the generated alias, so nothing a stranger types can show
+    // up on another visitor's screen.
+    const others = recentRows
+      .filter((row) => row.runId !== runId)
+      .map((row) => ({ ...mapVerifiedHumanRow(row), signedName: null }));
+    // The visitor's own row is pinned first: a crowd certified after them would
+    // otherwise push it off the end of the list.
+    recentHumans = verifiedRow[0]
+      ? [mapVerifiedHumanRow(verifiedRow[0]), ...others].slice(0, 14)
+      : others;
     totalVerifiedHumans = countRows[0]?.count ?? recentHumans.length;
   }
 

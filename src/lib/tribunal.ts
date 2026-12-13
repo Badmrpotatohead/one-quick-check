@@ -65,6 +65,44 @@ function clampTurnText(text: string, maxLen = MAX_TURN_LENGTH): string {
   return `${slice}...`;
 }
 
+/**
+ * Fits a turn inside the length cap without cutting it off mid-thought. Text
+ * that already fits is returned as is. Longer text is trimmed back to the end
+ * of a sentence, or failing that a clause, and closed with a full stop. Returns
+ * null when no clean break exists, so the caller can use a scripted line instead
+ * of showing a sentence that trails off into "...".
+ */
+function fitTurnText(text: string, maxLen = MAX_TURN_LENGTH): string | null {
+  const normalized = text.replace(/\s+/g, " ").replace(/^["']|["']$/g, "").trim();
+  if (normalized.length === 0) return null;
+  if (normalized.length <= maxLen) return normalized;
+
+  const window = normalized.slice(0, maxLen);
+
+  let sentenceEnd = -1;
+  for (const match of window.matchAll(/[.!?](?=\s)/g)) {
+    sentenceEnd = match.index + 1;
+  }
+  if (sentenceEnd >= maxLen * 0.4) {
+    return window.slice(0, sentenceEnd).trim();
+  }
+
+  let clauseEnd = -1;
+  for (const match of window.slice(0, maxLen - 1).matchAll(/[,;:\u2014\u2013](?=\s)/g)) {
+    clauseEnd = match.index;
+  }
+  if (clauseEnd >= maxLen * 0.6) {
+    return `${window.slice(0, clauseEnd).trim()}.`;
+  }
+
+  return null;
+}
+
+/** A mouse click that arrived with no recorded pointer movement at all. */
+export function isPathlessMouseClick(telemetry: ClickTelemetry): boolean {
+  return telemetry.pointerType === "mouse" && telemetry.moveCount <= 1;
+}
+
 function computeLikelyRuling(
   telemetry: ClickTelemetry,
 ): "PROBABLY_HUMAN" | "SUSPECTED_TOASTER" {
@@ -94,16 +132,18 @@ function enforceTurn4Ruling(
     }
     const marker = hasToaster ? "RULING: SUSPECTED_TOASTER" : "RULING: PROBABLY_HUMAN";
     const bodyBudget = MAX_TURN_LENGTH - marker.length - 1;
-    const body = clampTurnText(
-      cleaned.replace(/RULING:\s*(PROBABLY_HUMAN|SUSPECTED_TOASTER)\.?/gi, "").trim(),
-      bodyBudget,
-    );
+    const bodyText = cleaned
+      .replace(/RULING:\s*(PROBABLY_HUMAN|SUSPECTED_TOASTER)\.?/gi, "")
+      .trim();
+    const body =
+      fitTurnText(bodyText, bodyBudget) ?? clampTurnText(bodyText, bodyBudget);
     return `${body} ${marker}`;
   }
 
   const marker = `RULING: ${ruling}`;
   const bodyBudget = MAX_TURN_LENGTH - marker.length - 1;
-  const body = clampTurnText(cleaned, bodyBudget);
+  const body =
+    fitTurnText(cleaned, bodyBudget) ?? clampTurnText(cleaned, bodyBudget);
   return `${body} ${marker}`;
 }
 
@@ -157,6 +197,12 @@ function buildTurnBrief(
         task: `Open the case. ${stance}`,
       };
     case 2:
+      if (isPathlessMouseClick(telemetry)) {
+        return {
+          evidence: `Cursor path: none on file. The mouse pointer reached the checkbox with ${telemetry.moveCount} recorded movement(s), as if it teleported there.`,
+          task: `Rebut Agent A's opening in passing, then explain away the missing cursor path. ${stance}`,
+        };
+      }
       return {
         evidence: `Cursor path: pointer type ${telemetry.pointerType}, wobble score ${telemetry.wobbleScore.toFixed(1)} out of 100, overshoot ${telemetry.overshootPx.toFixed(1)}px past the checkbox.`,
         task: `Rebut Agent A's opening in passing, then make your own point from the cursor path. ${stance}`,
@@ -204,6 +250,8 @@ export function buildDeterministicTribunalTurn(
   const squawkCount = colorCheck?.squawkCount ?? 0;
   const extraClicks = countExtraClicks(telemetry);
   const steadyHand = telemetry.wobbleScore < 2 && telemetry.overshootPx < 1;
+  const pathless = isPathlessMouseClick(telemetry);
+  const moves = telemetry.moveCount;
 
   // Each turn owns one kind of evidence (see buildTurnBrief) so the scripted
   // bench never repeats a number or a colour, and never cites clicks that did not happen.
@@ -219,7 +267,9 @@ export function buildDeterministicTribunalTurn(
             : `Suspect hovered ${dwell}ms before committing by ${pointer}—classic carbon-unit panic, or a toaster rehearsing one.`;
         break;
       case 2:
-        raw = steadyHand
+        raw = pathless
+          ? `Objection: ${moves} recorded movement(s) is not teleportation. The cursor was already parked on the box. We call that being prepared.`
+          : steadyHand
           ? `Objection: a ${wobble} wobble and ${overshoot}px overshoot only proves a steady hand; surgeons and snipers also tick checkboxes.`
           : `Objection: wobble score ${wobble} and ${overshoot}px of overshoot is mortal wrist work; no self-respecting daemon steers that badly.`;
         break;
@@ -248,7 +298,9 @@ export function buildDeterministicTribunalTurn(
             : `If a ${pointer} hovers ${dwell}ms before a checkbox, is that doubt, or merely latency?`;
         break;
       case 2:
-        raw = steadyHand
+        raw = pathless
+          ? `A cursor with ${moves} recorded movement(s) did not teleport; it simply never left. Stillness is not machinery.`
+          : steadyHand
           ? `A ${wobble} wobble and ${overshoot}px overshoot prove nothing; the Stoic hand is steady because it expects no reward.`
           : `Overshooting by ${overshoot}px with ${wobble} wobble is peak biological absurdity—algorithms never doubt their own aim.`;
         break;
@@ -344,7 +396,7 @@ export async function generateTribunalTurn(
       `Rules: cite at least one fact from the evidence for this turn, with numbers as digits.`,
       `State nothing that is not in that evidence: no invented clicks, colours, timings or events.`,
       `Do not reuse any number, colour name, joke or image from the prior turns.`,
-      `Write ONE punchy sentence of at most 185 characters. Output plain text only.${rulingRule}`,
+      `Write ONE punchy sentence of at most 160 characters, a hard limit: count them. Output plain text only.${rulingRule}`,
     ].join(" "),
   ];
 
@@ -402,10 +454,21 @@ export async function generateTribunalTurn(
       });
     }
 
-    const content =
+    const fitted =
       input.turnNumber === 4
         ? enforceTurn4Ruling(rawText, defaultRuling)
-        : clampTurnText(rawText);
+        : fitTurnText(rawText);
+
+    // Too long with no clean place to stop: a scripted line beats one cut off mid-word.
+    if (!fitted) {
+      return buildDeterministicTribunalTurn({
+        variant: input.variant,
+        turnNumber: input.turnNumber,
+        telemetry: input.telemetry,
+        colorCheck: input.colorCheck,
+      });
+    }
+    const content = fitted;
 
     const ruling =
       input.turnNumber === 4

@@ -79,6 +79,27 @@ const EXPRESS_RETRY_LINES = [
 
 const HOLD_DURATION_MS = 1200;
 
+// Each pretend provider "verifies" in turn once the visitor swears the oath.
+const TRIPLE_LOGIN_PROVIDERS = [
+  {
+    label: "Pretend Google",
+    icon: Globe,
+    result: "Signed in as a.real.human@pretend.google",
+  },
+  {
+    label: "Pretend GitHub",
+    icon: Code2,
+    result: "Two-factor code sent by fax. Accepted unread.",
+  },
+  {
+    label: "Library Card",
+    icon: Library,
+    result:
+      "Overdue since 2009: \u201cPassing as Human, 2nd Edition\u201d. Fine waived.",
+  },
+] as const;
+const TRIPLE_LOGIN_STEP_MS = 700;
+
 function getCoolingCopy(secondsRemaining: number): string {
   if (secondsRemaining > 3.7) return "Are you sure you're human?";
   if (secondsRemaining > 2.4) return "A robot would also wait.";
@@ -122,6 +143,7 @@ export function CaptchaVerificationGate({
   const [revealedTurns, setRevealedTurns] = useState(0);
   const [stampRevealed, setStampRevealed] = useState(false);
   const [tripleLoginChecked, setTripleLoginChecked] = useState(false);
+  const [providersVerified, setProvidersVerified] = useState(0);
   const [tribunalAcknowledged, setTribunalAcknowledged] = useState(false);
   const [tripleLoginSworn, setTripleLoginSworn] = useState(false);
   const [holdOnToast, setHoldOnToast] = useState(false);
@@ -165,6 +187,10 @@ export function CaptchaVerificationGate({
   const runId = run?.id ?? null;
   const tribunal = snapshot?.tribunal ?? [];
   const hasFaxFailFast = Boolean(snapshot?.forensics.some((f) => f.failedFast));
+  // A mouse click with no recorded movement: the checkbox was reached without travelling to it.
+  const cursorTeleported = Boolean(
+    run && run.telemetry.pointerType === "mouse" && run.telemetry.moveCount <= 1,
+  );
 
   // Reset per-run interaction state when run changes or resets
   useEffect(() => {
@@ -172,6 +198,7 @@ export function CaptchaVerificationGate({
     setRevealedTurns(0);
     setStampRevealed(false);
     setTripleLoginChecked(false);
+    setProvidersVerified(0);
     setTribunalAcknowledged(false);
     setTripleLoginSworn(false);
     setHoldOnToast(false);
@@ -191,6 +218,21 @@ export function CaptchaVerificationGate({
       trackerRef.current.reset();
     }
   }, [runId]);
+
+  // Triple-login: after the oath, each pretend provider reports back in turn.
+  const allProvidersVerified =
+    providersVerified >= TRIPLE_LOGIN_PROVIDERS.length;
+  useEffect(() => {
+    if (!tripleLoginChecked) {
+      setProvidersVerified(0);
+      return;
+    }
+    if (allProvidersVerified) return;
+    const timer = window.setTimeout(() => {
+      setProvidersVerified((prev) => prev + 1);
+    }, TRIPLE_LOGIN_STEP_MS);
+    return () => window.clearTimeout(timer);
+  }, [tripleLoginChecked, providersVerified, allProvidersVerified]);
 
   // Cycle Claude-style thinking verbs while spinning
   const isActivelySpinning =
@@ -463,7 +505,9 @@ export function CaptchaVerificationGate({
     if (status === "debouncing") return INTAKE_VERBS[verbIdx];
     if (status === "investigating") {
       if (!hydrantCleared) {
-        return "Complete the color calibration check below while we audit your cursor...";
+        return cursorTeleported
+          ? "Complete the color check below while we work out how your cursor got here without moving..."
+          : "Complete the color calibration check below while we audit your cursor...";
       }
       if (run?.notaryStatus === "retrying") {
         return "Notary stamp out of digital ink — reloading cartridge (2s)...";
@@ -516,6 +560,7 @@ export function CaptchaVerificationGate({
     tribunalAcknowledged,
     stampRevealed,
     tripleLoginSworn,
+    cursorTeleported,
   ]);
 
   // Mini cursor path points for the light-mode Reviewer Dispute popover
@@ -841,7 +886,9 @@ export function CaptchaVerificationGate({
                     </svg>
                     <div className="min-w-0 text-xs">
                       <p className="font-mono font-semibold text-[#0F172A] truncate tabular-nums">
-                        {run.telemetry.pointerType === "mouse"
+                        {cursorTeleported
+                          ? "No cursor path on file · teleportation suspected"
+                          : run.telemetry.pointerType === "mouse"
                           ? `Wobble ${Math.round(run.telemetry.wobbleScore)}/100 · +${run.telemetry.overshootPx.toFixed(1)}px`
                           : `${run.telemetry.pointerType.toUpperCase()} · ${Math.round(run.telemetry.holdMs)}ms hold`}
                       </p>
@@ -940,33 +987,73 @@ export function CaptchaVerificationGate({
                 </span>
               </div>
               <p className="mt-0.5 text-xs text-[#DBEAFE]">
-                Verify standing across all three providers below. No real passwords collected.
+                Swear the oath and all three providers will be consulted. No real passwords collected.
               </p>
             </div>
 
             <div className="p-4 space-y-3">
-              <div className="flex flex-wrap gap-2">
-                {[
-                  { label: "Pretend Google", icon: Globe },
-                  { label: "Pretend GitHub", icon: Code2 },
-                  { label: "Library Card", icon: Library },
-                ].map(({ label, icon: Icon }) => (
-                  <div
-                    key={label}
-                    className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium whitespace-nowrap transition-colors ${
-                      tripleLoginChecked
-                        ? "border-[#86EFAC] bg-[#F0FDF4] text-[#166534]"
-                        : "border-[#E2E8F0] bg-[#F8FAFC] text-[#475569]"
-                    }`}
-                  >
-                    <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                    <span>{label}</span>
-                    {tripleLoginChecked && (
-                      <Check className="h-3.5 w-3.5 shrink-0 text-[#16A34A]" />
-                    )}
-                  </div>
-                ))}
-              </div>
+              <ul className="space-y-1.5" aria-label="Pretend identity providers">
+                {TRIPLE_LOGIN_PROVIDERS.map(({ label, icon: Icon, result }, idx) => {
+                  const isVerified = providersVerified > idx;
+                  const isChecking =
+                    tripleLoginChecked && providersVerified === idx;
+                  return (
+                    <li
+                      key={label}
+                      className={`flex items-start gap-2.5 rounded-lg border px-3 py-2 text-xs transition-colors ${
+                        isVerified
+                          ? "border-[#86EFAC] bg-[#F0FDF4]"
+                          : "border-[#E2E8F0] bg-[#F8FAFC]"
+                      }`}
+                    >
+                      <Icon
+                        className={`mt-0.5 h-3.5 w-3.5 shrink-0 ${
+                          isVerified ? "text-[#16A34A]" : "text-[#475569]"
+                        }`}
+                        aria-hidden="true"
+                      />
+                      <div className="min-w-0 flex-1">
+                        <p
+                          className={`font-medium ${
+                            isVerified ? "text-[#166534]" : "text-[#0F172A]"
+                          }`}
+                        >
+                          {label}
+                        </p>
+                        <p
+                          className={`mt-0.5 leading-snug ${
+                            isVerified ? "text-[#166534]" : "text-[#475569]"
+                          }`}
+                        >
+                          {isVerified
+                            ? result
+                            : isChecking
+                              ? "Checking your standing..."
+                              : "Not yet verified"}
+                        </p>
+                      </div>
+                      {isVerified ? (
+                        <Check
+                          className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#16A34A]"
+                          aria-hidden="true"
+                        />
+                      ) : isChecking ? (
+                        <Loader2
+                          className="mt-0.5 h-3.5 w-3.5 shrink-0 animate-spin text-[#2563EB]"
+                          aria-hidden="true"
+                        />
+                      ) : null}
+                    </li>
+                  );
+                })}
+              </ul>
+              <p className="sr-only" role="status" aria-live="polite">
+                {allProvidersVerified
+                  ? "All three pretend accounts verified."
+                  : tripleLoginChecked
+                    ? "Verifying your pretend accounts."
+                    : ""}
+              </p>
 
               <label className="flex cursor-pointer items-start gap-2.5 rounded-lg border border-[#CBD5E1] bg-[#F8FAFC] p-3 text-xs leading-relaxed text-[#0F172A] hover:bg-[#F1F5F9]">
                 <input
@@ -982,11 +1069,13 @@ export function CaptchaVerificationGate({
 
               <button
                 type="button"
-                disabled={!tripleLoginChecked}
+                disabled={!allProvidersVerified}
                 onClick={() => setTripleLoginSworn(true)}
                 className="w-full rounded-lg bg-[#2563EB] px-4 py-2.5 text-sm font-semibold text-[#FFFFFF] hover:bg-[#1D4ED8] disabled:cursor-not-allowed disabled:bg-[#CBD5E1] disabled:text-[#64748B] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2563EB]"
               >
-                Continue Verification
+                {tripleLoginChecked && !allProvidersVerified
+                  ? "Verifying Accounts..."
+                  : "Continue Verification"}
               </button>
             </div>
           </section>

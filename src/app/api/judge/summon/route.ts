@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
+import { desc, eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { verificationRuns } from "@/db/schema";
 import { inngest } from "@/inngest/client";
@@ -45,8 +46,38 @@ function buildSyntheticTelemetry(
   };
 }
 
-export async function POST() {
+// One crowd at a time. A visitor's own run summons a crowd automatically, so on
+// a busy day this cooldown is what keeps the synthetic load flat no matter how
+// many people are watching. The manual button gets a shorter one against mashing.
+const AUTO_COOLDOWN_MS = 45_000;
+const MANUAL_COOLDOWN_MS = 8_000;
+
+export async function POST(request: Request) {
   const db = getDb();
+
+  const body = (await request.json().catch(() => null)) as {
+    auto?: unknown;
+  } | null;
+  const isAuto = body?.auto === true;
+  const cooldownMs = isAuto ? AUTO_COOLDOWN_MS : MANUAL_COOLDOWN_MS;
+
+  const lastCrowd = await db
+    .select({ createdAt: verificationRuns.createdAt })
+    .from(verificationRuns)
+    .where(eq(verificationRuns.isSynthetic, true))
+    .orderBy(desc(verificationRuns.createdAt))
+    .limit(1);
+
+  const lastCrowdAt = lastCrowd[0]?.createdAt?.getTime() ?? 0;
+  const sinceLastMs = Date.now() - lastCrowdAt;
+  if (sinceLastMs < cooldownMs) {
+    return NextResponse.json({
+      runIds: [],
+      count: 0,
+      skipped: true,
+      retryInSeconds: Math.max(1, Math.ceil((cooldownMs - sinceLastMs) / 1000)),
+    });
+  }
   const burstId = randomUUID().slice(0, 8);
   const tiers: PriorityTier[] = [
     "economy-suspicious",
@@ -102,6 +133,7 @@ export async function POST() {
     {
       runIds: inserted.map((r) => r.id),
       count: inserted.length,
+      skipped: false,
     },
     { status: 201 },
   );
