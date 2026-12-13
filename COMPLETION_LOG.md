@@ -49,3 +49,12 @@ Append entries here after every prompt ships. See CLAUDE.md for format.
 **Notes:** A typed name was only shown to the run that typed it, and every pass through the gate is a new run, so a visitor's name vanished on their second pass. The browser now remembers the runs it finished (localStorage, last 8) and sends them with the snapshot request; the server shows and pins the names signed on those runs. Names stay private to everyone else. Signatures made before this change are still stored but the browser that made them has no record of the run, so they will not reappear for that visitor. No schema change.
 
 ---
+
+## PROMPT #7 — Smaller automatic crowd
+**Status:** ✅ Shipped
+**Date:** 2026-12-13
+**Commit:** see merge of fix/smaller-auto-crowd
+**Files changed:** src/app/api/judge/summon/route.ts, src/app/page.tsx, src/components/GeoCitiesReveal.tsx, src/components/PrimitiveProofReceipt.tsx, README.md, COMPLETION_LOG.md
+**Notes:** The Inngest account allows 5 concurrent steps across all apps. The automatic crowd of 12 behind every visitor filled them for about 35 seconds and triggered the "concurrency limit reached" banner. The automatic crowd is now 5 (one full batch); the manual Judge's Toolkit button still summons 12.
+
+---
