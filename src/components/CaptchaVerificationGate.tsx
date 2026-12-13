@@ -1246,7 +1246,7 @@ export function CaptchaVerificationGate({
                   type="button"
                   disabled={isConfirmingDoubleCheck}
                   onClick={onConfirmDoubleCheck}
-                  className="inline-flex flex-1 items-center justify-center gap-2 rounded-lg bg-[#16A34A] px-4 py-2.5 text-sm font-semibold text-[#FFFFFF] hover:bg-[#15803D] disabled:opacity-60 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2563EB]"
+                  className="inline-flex flex-1 items-center justify-center gap-2 rounded-lg bg-[#DC2626] px-4 py-2.5 text-sm font-semibold text-[#FFFFFF] hover:bg-[#B91C1C] disabled:opacity-60 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2563EB]"
                 >
                   {isConfirmingDoubleCheck ? (
                     <>
@@ -1261,7 +1261,7 @@ export function CaptchaVerificationGate({
                   type="button"
                   disabled={isConfirmingDoubleCheck}
                   onClick={() => setHoldOnToast(true)}
-                  className="rounded-lg border border-[#CBD5E1] bg-[#F8FAFC] px-3.5 py-2.5 text-sm font-medium text-[#0F172A] hover:bg-[#F1F5F9]"
+                  className="rounded-lg bg-[#15803D] px-3.5 py-2.5 text-sm font-semibold text-[#FFFFFF] hover:bg-[#166534] disabled:opacity-60 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2563EB]"
                 >
                   Wait, Hold On
                 </button>
