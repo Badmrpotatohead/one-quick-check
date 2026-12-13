@@ -240,7 +240,7 @@ export const PRIMITIVE_CATALOG: ReadonlyArray<{
     slug: "batching",
     label: "Batching",
     functionId: "batch-certify-humans",
-    defaultNote: "Batches up to 10 certifications (3s timeout) into Neon ledger.",
+    defaultNote: "Batches up to 5 certifications (3s timeout) into Neon ledger.",
   },
   {
     day: 12,

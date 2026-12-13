@@ -16,7 +16,7 @@ export const batchCertifyHumans = inngest.createFunction(
     name: "Batch Certify Humans (Day 11 Batching)",
     triggers: [humanCertified],
     batchEvents: {
-      maxSize: 10,
+      maxSize: 5,
       timeout: "3s",
     },
   },
