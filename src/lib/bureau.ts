@@ -1,4 +1,12 @@
-import { asc, desc, eq, inArray, sql as drizzleSql } from "drizzle-orm";
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  inArray,
+  isNotNull,
+  sql as drizzleSql,
+} from "drizzle-orm";
 import { getDb, getSql } from "@/db";
 import {
   bureauCounters,
@@ -283,6 +291,7 @@ function mapVerifiedHumanRow(
 
 export async function getRunSnapshot(
   runId: string,
+  ownedRunIds: string[] = [],
 ): Promise<RunSnapshotResponse | null> {
   const db = getDb();
   const sql = getSql();
@@ -349,7 +358,11 @@ export async function getRunSnapshot(
   let totalVerifiedHumans = 0;
 
   if (runRow.status === "unlocked") {
-    const [recentRows, countRows] = await Promise.all([
+    // Earlier runs this same browser finished. Run ids are unguessable and
+    // are only ever handed to the browser that made the run, so holding one
+    // is what proves a signature is the visitor's own.
+    const earlierRunIds = ownedRunIds.filter((id) => id !== runId).slice(0, 8);
+    const [recentRows, countRows, earlierSignedRows] = await Promise.all([
       db
         .select()
         .from(verifiedHumans)
@@ -358,18 +371,38 @@ export async function getRunSnapshot(
       db
         .select({ count: drizzleSql<number>`count(*)::int` })
         .from(verifiedHumans),
+      earlierRunIds.length > 0
+        ? db
+            .select()
+            .from(verifiedHumans)
+            .where(
+              and(
+                inArray(verifiedHumans.runId, earlierRunIds),
+                isNotNull(verifiedHumans.signedName),
+              ),
+            )
+            .orderBy(desc(verifiedHumans.id))
+            .limit(8)
+        : Promise.resolve([]),
+    ]);
+    const earlierSigned = earlierSignedRows.map(mapVerifiedHumanRow);
+    const pinnedRunIds = new Set([
+      runId,
+      ...earlierSigned.map((entry) => entry.runId),
     ]);
     // A typed guestbook name is private to the visitor who typed it. Everyone
     // else is served the generated alias, so nothing a stranger types can show
     // up on another visitor's screen.
     const others = recentRows
-      .filter((row) => row.runId !== runId)
+      .filter((row) => !pinnedRunIds.has(row.runId))
       .map((row) => ({ ...mapVerifiedHumanRow(row), signedName: null }));
-    // The visitor's own row is pinned first: a crowd certified after them would
-    // otherwise push it off the end of the list.
-    recentHumans = verifiedRow[0]
-      ? [mapVerifiedHumanRow(verifiedRow[0]), ...others].slice(0, 14)
-      : others;
+    // The visitor's own rows are pinned first, this run and then the earlier
+    // ones they signed: a crowd certified after them would otherwise push them
+    // off the end of the list.
+    const pinned = verifiedRow[0]
+      ? [mapVerifiedHumanRow(verifiedRow[0]), ...earlierSigned]
+      : earlierSigned;
+    recentHumans = [...pinned, ...others].slice(0, 14 + earlierSigned.length);
     totalVerifiedHumans = countRows[0]?.count ?? recentHumans.length;
   }
 

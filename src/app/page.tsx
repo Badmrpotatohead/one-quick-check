@@ -22,6 +22,37 @@ function generateSessionId(): string {
   return `sess-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
+// The runs this browser has finished, kept so the guestbook can go on showing
+// the names it signed on earlier passes. A typed name is private to whoever
+// holds its run id, and each pass through the gate is a new run.
+const OWN_RUNS_KEY = "oqc_own_run_ids";
+const OWN_RUNS_MAX = 8;
+
+function readOwnRunIds(): string[] {
+  try {
+    const parsed: unknown = JSON.parse(
+      window.localStorage.getItem(OWN_RUNS_KEY) ?? "[]",
+    );
+    return Array.isArray(parsed)
+      ? parsed.filter((id): id is string => typeof id === "string")
+      : [];
+  } catch {
+    return [];
+  }
+}
+
+function rememberOwnRunId(runId: string) {
+  try {
+    const next = [runId, ...readOwnRunIds().filter((id) => id !== runId)];
+    window.localStorage.setItem(
+      OWN_RUNS_KEY,
+      JSON.stringify(next.slice(0, OWN_RUNS_MAX)),
+    );
+  } catch {
+    // Private browsing or a full store: earlier signatures just stay hidden.
+  }
+}
+
 type RevealPhase =
   | "gate"
   | "vault-fakeout"
@@ -90,15 +121,22 @@ export default function HomePage() {
   const fetchRunSnapshot = useCallback(
     async (targetRunId: string): Promise<RunSnapshotResponse | null> => {
       try {
-        const res = await fetch(`/api/runs/${encodeURIComponent(targetRunId)}`, {
-          cache: "no-store",
-        });
+        const earlier = readOwnRunIds().filter((id) => id !== targetRunId);
+        const query = earlier.length > 0 ? `?mine=${earlier.join(",")}` : "";
+        const res = await fetch(
+          `/api/runs/${encodeURIComponent(targetRunId)}${query}`,
+          { cache: "no-store" },
+        );
         if (!res.ok) return null;
         const data = (await res.json()) as RunSnapshotResponse;
         if (activeRunIdRef.current !== targetRunId) return null;
         setSnapshot(data);
         setLocalStatus(data.run.status);
         setLocalRageClicks(data.run.telemetry.rageClickCount ?? 1);
+
+        if (data.run.status === "unlocked" && !data.run.isSynthetic) {
+          rememberOwnRunId(data.run.id);
+        }
 
         // First time this run reaches unlocked -> trigger the "Expired at 94% — try again!" fakeout!
         if (

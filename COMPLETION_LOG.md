@@ -40,3 +40,12 @@ Append entries here after every prompt ships. See CLAUDE.md for format.
 **Notes:** The expired notice said "loading your submission"; the visitor is viewing someone else's entry, so it now reads "accessing this submission", matching the header and fine print. Type check and lint only.
 
 ---
+
+## PROMPT #6 — Guest book names persist across runs
+**Status:** ✅ Shipped
+**Date:** 2026-12-13
+**Commit:** see merge of fix/guestbook-names-persist
+**Files changed:** src/lib/bureau.ts, src/app/api/runs/[runId]/route.ts, src/app/page.tsx, COMPLETION_LOG.md
+**Notes:** A typed name was only shown to the run that typed it, and every pass through the gate is a new run, so a visitor's name vanished on their second pass. The browser now remembers the runs it finished (localStorage, last 8) and sends them with the snapshot request; the server shows and pins the names signed on those runs. Names stay private to everyone else. Signatures made before this change are still stored but the browser that made them has no record of the run, so they will not reappear for that visitor. No schema change.
+
+---
