@@ -106,6 +106,8 @@ export type VerifiedHumanRecord = {
   runId: string;
   isSynthetic: boolean;
   guestAlias: string;
+  /** Name the visitor typed into the guestbook; null until they sign. */
+  signedName: string | null;
   checkmarkSerial: string;
   batchId: string;
   batchSize: number;
