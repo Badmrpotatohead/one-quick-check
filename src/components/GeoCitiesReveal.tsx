@@ -1,8 +1,9 @@
 "use client";
 
 import Image from "next/image";
-import { useState } from "react";
-import { Award, Cpu, RotateCcw } from "lucide-react";
+import { useState, type FormEvent } from "react";
+import { Award, Cpu, PenLine, RotateCcw } from "lucide-react";
+import { GUESTBOOK_NAME_MAX } from "@/lib/guestbook";
 import type { RunSnapshotResponse } from "@/lib/types";
 import { HumanCertificate } from "./HumanCertificate";
 import { PrimitiveProofReceipt } from "./PrimitiveProofReceipt";
@@ -27,6 +28,56 @@ function formatGuestbookTime(iso: string): string {
 export function GeoCitiesReveal({ snapshot, onRestart }: GeoCitiesRevealProps) {
   const [showCertificate, setShowCertificate] = useState(false);
   const [showProof, setShowProof] = useState(false);
+
+  // Polling stops once a run is unlocked, so a fresh signature is kept locally
+  // and laid over the snapshot rather than waiting for a refetch.
+  const [nameDraft, setNameDraft] = useState("");
+  const [localSignedName, setLocalSignedName] = useState<string | null>(null);
+  const [signError, setSignError] = useState<string | null>(null);
+  const [isSigning, setIsSigning] = useState(false);
+
+  const ownEntry = snapshot.verifiedHuman;
+  const signedName = localSignedName ?? ownEntry?.signedName ?? null;
+  const canSign = Boolean(ownEntry) && !ownEntry?.isSynthetic && !signedName;
+  const ownEntryWithSignature = ownEntry ? { ...ownEntry, signedName } : null;
+
+  async function handleSignGuestbook(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (isSigning) return;
+    const name = nameDraft.trim();
+    if (!name) {
+      setSignError("Type a name first. The guestbook does not accept silence.");
+      return;
+    }
+    setIsSigning(true);
+    setSignError(null);
+    try {
+      const res = await fetch(
+        `/api/runs/${encodeURIComponent(snapshot.run.id)}/guestbook`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ name }),
+        },
+      );
+      const data = (await res.json().catch(() => null)) as {
+        signedName?: string;
+        error?: string;
+      } | null;
+      if (data?.signedName) {
+        setLocalSignedName(data.signedName);
+        setNameDraft("");
+      } else {
+        setSignError(
+          data?.error ?? "The guestbook jammed. Please try signing again.",
+        );
+      }
+    } catch {
+      setSignError("The guestbook jammed. Please try signing again.");
+    } finally {
+      setIsSigning(false);
+    }
+  }
 
   const paddedCounter = String(
     Math.max(1, snapshot.totalVerifiedHumans),
@@ -226,9 +277,72 @@ export function GeoCitiesReveal({ snapshot, onRestart }: GeoCitiesRevealProps) {
               Guestbook of Certified Non-Robots
             </h2>
             <span className="font-mono text-xs text-[#FFFF00]">
-              Server-Generated Aliases · Batched via Inngest Day 11
+              Aliases by the Bureau · Signatures by You · Batched via Inngest
+              Day 11
             </span>
           </div>
+
+          {canSign ? (
+            <form
+              onSubmit={handleSignGuestbook}
+              className="border-2 border-[#C0C0C0] bg-[#000044] p-3 sm:p-4 space-y-2"
+              style={{ borderStyle: "ridge" }}
+            >
+              <label
+                htmlFor="guestbook-name"
+                className="block font-mono text-xs sm:text-sm font-bold text-[#FFFF00]"
+              >
+                You got through. Sign my guestbook!!!
+              </label>
+              <div className="flex flex-wrap gap-2">
+                <input
+                  id="guestbook-name"
+                  type="text"
+                  value={nameDraft}
+                  onChange={(e) => {
+                    setNameDraft(e.target.value);
+                    if (signError) setSignError(null);
+                  }}
+                  maxLength={GUESTBOOK_NAME_MAX}
+                  autoComplete="off"
+                  spellCheck={false}
+                  placeholder="Your name"
+                  aria-describedby="guestbook-name-help"
+                  aria-invalid={signError ? true : undefined}
+                  className="min-w-0 flex-1 basis-48 bg-[#FFFFFF] px-3 py-2 font-mono text-sm text-[#000000] placeholder:text-[#555555] border-2 border-t-[#404040] border-l-[#404040] border-r-[#FFFFFF] border-b-[#FFFFFF] focus-visible:outline-2 focus-visible:outline-[#FFFF00] focus-visible:outline-offset-2"
+                />
+                <button
+                  type="submit"
+                  disabled={isSigning}
+                  className="win95-btn inline-flex items-center gap-2 px-4 py-2 text-xs sm:text-sm font-bold cursor-pointer disabled:cursor-wait disabled:opacity-70 focus-visible:outline-2 focus-visible:outline-[#FFFF00] focus-visible:outline-offset-2"
+                >
+                  <PenLine className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span>{isSigning ? "Signing..." : "Sign Guestbook"}</span>
+                </button>
+              </div>
+              <p
+                id="guestbook-name-help"
+                className="font-mono text-[11px] text-[#FFFFFF]"
+              >
+                Up to {GUESTBOOK_NAME_MAX} characters. One signature per
+                verified human. Ink is permanent.
+              </p>
+              {signError ? (
+                <p role="alert" className="font-mono text-xs text-[#FF8080]">
+                  {signError}
+                </p>
+              ) : null}
+            </form>
+          ) : signedName ? (
+            <p
+              role="status"
+              className="border-2 border-[#C0C0C0] bg-[#000044] px-3 py-2 font-mono text-xs sm:text-sm text-[#00FF00]"
+              style={{ borderStyle: "ridge" }}
+            >
+              Signed as <span className="font-bold">{signedName}</span>. Thank
+              you for visiting my website!!!
+            </p>
+          ) : null}
 
           {snapshot.recentHumans.length === 0 ? (
             <p className="font-mono text-sm text-[#FFFFFF] py-4 text-center">
@@ -240,7 +354,7 @@ export function GeoCitiesReveal({ snapshot, onRestart }: GeoCitiesRevealProps) {
                 <thead>
                   <tr className="bg-[#000044] text-[#FFFF00] border-b-2 border-[#C0C0C0]">
                     <th className="px-3 py-2.5 border-r border-[#C0C0C0]/60">
-                      Guest Alias
+                      Guest
                     </th>
                     <th className="px-3 py-2.5 border-r border-[#C0C0C0]/60">
                       Checkmark Serial
@@ -255,13 +369,23 @@ export function GeoCitiesReveal({ snapshot, onRestart }: GeoCitiesRevealProps) {
                   </tr>
                 </thead>
                 <tbody>
-                  {snapshot.recentHumans.map((entry) => (
+                  {snapshot.recentHumans.map((entry) => {
+                    const entrySignedName =
+                      entry.runId === snapshot.run.id
+                        ? signedName
+                        : entry.signedName;
+                    return (
                     <tr
                       key={entry.id}
                       className="border-b border-[#C0C0C0]/40 odd:bg-[#000022] even:bg-[#000038] text-[#FFFFFF]"
                     >
                       <td className="px-3 py-2 border-r border-[#C0C0C0]/40 font-semibold text-[#00FF00]">
-                        {entry.guestAlias}
+                        {entrySignedName ?? entry.guestAlias}
+                        {entrySignedName ? (
+                          <span className="ml-2 text-[11px] px-1.5 py-0.5 bg-[#000000] border border-[#FFFF00] text-[#FFFF00]">
+                            Signed
+                          </span>
+                        ) : null}
                         {entry.isSynthetic ? (
                           <span className="ml-2 text-[11px] px-1.5 py-0.5 bg-[#000055] border border-[#00FFFF] text-[#00FFFF]">
                             Synthetic
@@ -283,7 +407,8 @@ export function GeoCitiesReveal({ snapshot, onRestart }: GeoCitiesRevealProps) {
                         {formatGuestbookTime(entry.verifiedAt)}
                       </td>
                     </tr>
-                  ))}
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
@@ -346,7 +471,7 @@ export function GeoCitiesReveal({ snapshot, onRestart }: GeoCitiesRevealProps) {
             <div id="geocities-certificate-panel">
               <HumanCertificate
                 run={snapshot.run}
-                verifiedHuman={snapshot.verifiedHuman}
+                verifiedHuman={ownEntryWithSignature}
               />
             </div>
           ) : null}

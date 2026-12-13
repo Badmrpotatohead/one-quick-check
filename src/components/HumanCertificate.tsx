@@ -50,7 +50,8 @@ function buildAsciiReceipt(
   verifiedHuman: VerifiedHumanRecord | null,
 ): string {
   const serial = verifiedHuman?.checkmarkSerial ?? run.checkmarkSerial ?? "UNASSIGNED";
-  const alias = verifiedHuman?.guestAlias ?? run.guestAlias;
+  const alias =
+    verifiedHuman?.signedName ?? verifiedHuman?.guestAlias ?? run.guestAlias;
   const variant = formatTribunalVariant(
     verifiedHuman?.tribunalVariant ?? run.tribunalVariant,
   );
@@ -96,7 +97,8 @@ export function HumanCertificate({
   verifiedHuman,
 }: HumanCertificateProps) {
   const serial = verifiedHuman?.checkmarkSerial ?? run.checkmarkSerial ?? "UNASSIGNED";
-  const alias = verifiedHuman?.guestAlias ?? run.guestAlias;
+  const alias =
+    verifiedHuman?.signedName ?? verifiedHuman?.guestAlias ?? run.guestAlias;
   const variant = formatTribunalVariant(
     verifiedHuman?.tribunalVariant ?? run.tribunalVariant,
   );

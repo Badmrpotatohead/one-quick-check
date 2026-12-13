@@ -272,6 +272,7 @@ function mapVerifiedHumanRow(
     runId: row.runId,
     isSynthetic: row.isSynthetic,
     guestAlias: row.guestAlias,
+    signedName: row.signedName,
     checkmarkSerial: row.checkmarkSerial,
     batchId: row.batchId,
     batchSize: row.batchSize,

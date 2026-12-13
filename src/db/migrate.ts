@@ -157,6 +157,10 @@ async function migrate() {
   `;
 
   await sql`
+    ALTER TABLE verified_humans ADD COLUMN IF NOT EXISTS signed_name text
+  `;
+
+  await sql`
     CREATE INDEX IF NOT EXISTS idx_verified_humans_verified_at
       ON verified_humans (verified_at DESC)
   `;

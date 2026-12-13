@@ -119,6 +119,7 @@ export const verifiedHumans = pgTable(
       .references(() => verificationRuns.id, { onDelete: "cascade" }),
     isSynthetic: boolean("is_synthetic").notNull().default(false),
     guestAlias: text("guest_alias").notNull(),
+    signedName: text("signed_name"),
     checkmarkSerial: text("checkmark_serial").notNull(),
     batchId: text("batch_id").notNull(),
     batchSize: integer("batch_size").notNull().default(1),
