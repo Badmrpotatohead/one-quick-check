@@ -122,6 +122,70 @@ function describeColorEvidence(colorCheck?: ColorCheckReport): string | null {
   return `Pure-red color test: Subject submitted ${Math.max(1, colorCheck.totalVerifyClicks)} empty Verify click(s) refusing every off-red swatch${squawkNote}—either suspiciously accurate RGB vision or total monochrome color blindness.`;
 }
 
+/**
+ * `rageClickCount` counts every click on the checkbox, including the first one,
+ * so a single calm click arrives as 1. Only the clicks after it are impatience.
+ */
+function countExtraClicks(telemetry: ClickTelemetry): number {
+  return Math.max(0, Math.round(telemetry.rageClickCount) - 1);
+}
+
+type TurnBrief = { evidence: string; task: string };
+
+/**
+ * Gives each turn its own slice of evidence. Handing all four turns the same
+ * telemetry made both agents recite the same two facts, so a turn now only sees
+ * what it is supposed to argue about.
+ */
+function buildTurnBrief(
+  speaker: "prosecutor" | "defender",
+  turnNumber: 1 | 2 | 3 | 4,
+  telemetry: ClickTelemetry,
+  colorCheck?: ColorCheckReport,
+): TurnBrief {
+  const colorEvidence = describeColorEvidence(colorCheck);
+  const dwell = `The visitor hovered ${Math.round(telemetry.dwellMs)}ms before clicking the checkbox.`;
+  const stance =
+    speaker === "prosecutor"
+      ? "Argue the visitor is a machine."
+      : "Argue the visitor is human. You are on the visitor's side, however wearily: do not accuse them.";
+
+  switch (turnNumber) {
+    case 1:
+      return {
+        evidence: colorEvidence ?? dwell,
+        task: `Open the case. ${stance}`,
+      };
+    case 2:
+      return {
+        evidence: `Cursor path: pointer type ${telemetry.pointerType}, wobble score ${telemetry.wobbleScore.toFixed(1)} out of 100, overshoot ${telemetry.overshootPx.toFixed(1)}px past the checkbox.`,
+        task: `Rebut Agent A's opening in passing, then make your own point from the cursor path. ${stance}`,
+      };
+    case 3: {
+      const extra = countExtraClicks(telemetry);
+      const clicks =
+        extra === 0
+          ? "The visitor clicked the checkbox exactly once. There were no repeat or rage clicks."
+          : `The visitor clicked the checkbox ${extra} more time(s) after the first, while it was already processing.`;
+      const squawks =
+        colorCheck && colorCheck.squawkCount > 0
+          ? ` They played the chicken-squawk audio challenge ${colorCheck.squawkCount} time(s).`
+          : "";
+      return {
+        evidence: `${clicks} The mouse button was held down for ${Math.round(telemetry.holdMs)}ms.${squawks}`,
+        task: `Answer Agent B, then raise a new suspicion from this evidence. ${stance}`,
+      };
+    }
+    case 4:
+      return {
+        evidence: colorEvidence
+          ? dwell
+          : `The cursor moved ${telemetry.moveCount} time(s) and paused ${telemetry.hesitationCount} time(s) on the way to the checkbox.`,
+        task: `Close the dispute by answering Agent A's last point. ${stance} Then give the ruling.`,
+      };
+  }
+}
+
 export function buildDeterministicTribunalTurn(
   input: Omit<TribunalTurnInput, "remainingBudgetMs" | "priorTurns">,
 ): TribunalTurnOutput {
@@ -131,71 +195,74 @@ export function buildDeterministicTribunalTurn(
   const hold = Math.round(telemetry.holdMs);
   const overshoot = telemetry.overshootPx.toFixed(1);
   const wobble = telemetry.wobbleScore.toFixed(1);
-  const rage = telemetry.rageClickCount;
   const pointer = telemetry.pointerType;
   const ruling = computeLikelyRuling(telemetry);
 
   const wrongPicks = colorCheck?.wrongPicks ?? [];
   const firstPick = wrongPicks[0] ?? null;
-  const secondPick = wrongPicks[1] ?? firstPick;
   const wrongAttempts = colorCheck?.wrongAttempts ?? 0;
   const squawkCount = colorCheck?.squawkCount ?? 0;
+  const extraClicks = countExtraClicks(telemetry);
+  const steadyHand = telemetry.wobbleScore < 2 && telemetry.overshootPx < 1;
 
+  // Each turn owns one kind of evidence (see buildTurnBrief) so the scripted
+  // bench never repeats a number or a colour, and never cites clicks that did not happen.
   let raw = "";
 
   if (variant === "cynical-compliance") {
     switch (turnNumber) {
       case 1:
         raw = firstPick
-          ? `Subject called ${firstPick} pure red across ${wrongAttempts} failed check(s) with ${dwell}ms dwell—either painfully colorblind or running grayscale toaster firmware.`
+          ? `Subject called ${firstPick} pure red across ${wrongAttempts} failed check(s)—either painfully colorblind or running grayscale toaster firmware.`
           : colorCheck
-            ? `Subject refused all 9 off-red squares over ${dwell}ms with ${overshoot}px overshoot—suspiciously hex-pedantic, or completely monochrome.`
-            : `Suspect used ${pointer} with ${dwell}ms dwell and ${overshoot}px overshoot—classic sloppy carbon-unit panic or a Clever Toaster.`;
+            ? `Subject refused all 9 off-red squares—suspiciously hex-pedantic, or completely monochrome.`
+            : `Suspect hovered ${dwell}ms before committing by ${pointer}—classic carbon-unit panic, or a toaster rehearsing one.`;
         break;
       case 2:
-        raw = secondPick
-          ? `Relax—a bot parses #FF0000 in nanoseconds; only a squinting human picks ${secondPick}${squawkCount > 0 ? " and asks a chicken audio clip for help" : ""} with ${wobble} wobble.`
-          : `Oh please, wobble score ${wobble} and ${hold}ms hold screams mortal wrist fatigue; no self-respecting daemon fumbles that badly.`;
+        raw = steadyHand
+          ? `Objection: a ${wobble} wobble and ${overshoot}px overshoot only proves a steady hand; surgeons and snipers also tick checkboxes.`
+          : `Objection: wobble score ${wobble} and ${overshoot}px of overshoot is mortal wrist work; no self-respecting daemon steers that badly.`;
         break;
       case 3:
         raw =
-          squawkCount > 0 && wrongPicks.length > 0
-            ? `Counterpoint: ${rage} rage-click(s) plus ${squawkCount} chicken-squawk replay(s) after failing pure red screams malfunctioning smart appliance.`
-            : `Counterpoint: ${rage} rage-click(s) suggest either genuine impatience or an infinite while-loop having a minor thermal crisis.`;
+          extraClicks > 0
+            ? `Counterpoint: ${extraClicks} extra click(s) on a box already clicked${squawkCount > 0 ? `, plus ${squawkCount} chicken-squawk replay(s),` : ""} is a while-loop having a thermal crisis.`
+            : squawkCount > 0
+              ? `Counterpoint: ${squawkCount} chicken-squawk replay(s) and a ${hold}ms button hold suggests an appliance testing its own speaker.`
+              : `Counterpoint: one click, held ${hold}ms, no repeats. Humans mash. That is appliance-grade patience.`;
         break;
       case 4:
         raw =
           ruling === "PROBABLY_HUMAN"
-            ? firstPick
-              ? `Fine. Only a colorblind mammal picks ${firstPick} and overshoots by ${overshoot}px. RULING: PROBABLY_HUMAN`
-              : `Fine. Only a mammal overshoots by ${overshoot}px over a single checkbox. RULING: PROBABLY_HUMAN`
-            : `Zero wobble (${wobble}) and ${dwell}ms dwell reeks of chrome plating. RULING: SUSPECTED_TOASTER`;
+            ? `Fine. The paperwork for unplugging a visitor is worse than the visitor. RULING: PROBABLY_HUMAN`
+            : `A ${dwell}ms approach with no hesitation on file reeks of chrome plating. RULING: SUSPECTED_TOASTER`;
         break;
     }
   } else {
     switch (turnNumber) {
       case 1:
         raw = firstPick
-          ? `If a mind mistakes ${firstPick} for pure red ${wrongAttempts} time(s) after ${dwell}ms of doubt, is it a colorblind soul or broken RGB firmware?`
+          ? `If a mind mistakes ${firstPick} for pure red ${wrongAttempts} time(s), is it a colorblind soul or broken RGB firmware?`
           : colorCheck
-            ? `To reject nine near-red illusions after ${dwell}ms and ${wobble} wobble: enlightened skepticism, or a grayscale machine?`
-            : `If a ${pointer} trembles with ${wobble} wobble for ${dwell}ms, does it prove a soul or merely flawed firmware?`;
+            ? `To reject nine near-red illusions: enlightened skepticism, or a machine that only sees grayscale?`
+            : `If a ${pointer} hovers ${dwell}ms before a checkbox, is that doubt, or merely latency?`;
         break;
       case 2:
-        raw = secondPick
-          ? `Confusing ${secondPick} for #FF0000${squawkCount > 0 ? " while consulting a squawking chicken" : ""} across ${overshoot}px overshoot is tragic human eyesight—algorithms never guess coral.`
-          : `Overshooting by ${overshoot}px across ${hold}ms of button-press dread is peak biological absurdity—algorithms never doubt themselves.`;
+        raw = steadyHand
+          ? `A ${wobble} wobble and ${overshoot}px overshoot prove nothing; the Stoic hand is steady because it expects no reward.`
+          : `Overshooting by ${overshoot}px with ${wobble} wobble is peak biological absurdity—algorithms never doubt their own aim.`;
         break;
       case 3:
-        raw = `Yet ${rage} rage-click(s) mirror Sisyphus hammering a rigged color grid. Perhaps we are all state machines awaiting an event.`;
+        raw =
+          extraClicks > 0
+            ? `Yet ${extraClicks} extra click(s) mirror Sisyphus hammering a rigged grid. Perhaps we are all state machines awaiting an event.`
+            : `Yet it clicked once, held ${hold}ms, and waited. What is patience, if not a process blocked on an event?`;
         break;
       case 4:
         raw =
           ruling === "PROBABLY_HUMAN"
-            ? firstPick
-              ? `Flawed retinas mistaking ${firstPick} for red and ${dwell}ms of hesitation confirm fragile flesh. RULING: PROBABLY_HUMAN`
-              : `Existence precedes verification, and ${dwell}ms of hesitation confirms fragile flesh. RULING: PROBABLY_HUMAN`
-            : `Suspiciously tidy ${overshoot}px arc; Descartes would unplug this appliance. RULING: SUSPECTED_TOASTER`;
+            ? `Flesh or firmware, it chose to keep waiting, and choosing is suffering enough. RULING: PROBABLY_HUMAN`
+            : `It arrived in ${dwell}ms without a flicker of doubt; Descartes would unplug this appliance. RULING: SUSPECTED_TOASTER`;
         break;
     }
   }
@@ -245,8 +312,8 @@ export async function generateTribunalTurn(
 
   const roleGuide =
     speaker === "prosecutor"
-      ? "You are Agent A (Prosecutor), deeply suspicious that the visitor might be a household toaster or hopelessly colorblind."
-      : "You are Agent B (Reluctant Defender), unenthusiastically arguing the visitor's sloppy cursor and terrible eyesight look human (since a bot would know #FF0000).";
+      ? `You are ${speakerLabel}, the prosecutor: suspicious that the visitor is a household toaster.`
+      : `You are ${speakerLabel}, the defender: unenthusiastically arguing the visitor is human.`;
 
   const priorText =
     input.priorTurns.length > 0
@@ -255,29 +322,31 @@ export async function generateTribunalTurn(
           .join("\n")
       : "None yet.";
 
-  const colorEvidence = describeColorEvidence(input.colorCheck);
+  const brief = buildTurnBrief(
+    speaker,
+    input.turnNumber,
+    input.telemetry,
+    input.colorCheck,
+  );
 
-  const turnRule =
+  const rulingRule =
     input.turnNumber === 4
-      ? `This is Turn 4 (final). End with exact text "RULING: PROBABLY_HUMAN" or "RULING: SUSPECTED_TOASTER".`
-      : input.turnNumber <= 2 && colorEvidence
-        ? `This is Turn ${input.turnNumber} of 4. Directly roast or debate their pure-red color-test performance (calling them colorblind or mocking the specific off-red shade(s) they picked!).`
-        : `This is Turn ${input.turnNumber} of 4.`;
+      ? ` End with the exact text "RULING: PROBABLY_HUMAN" or "RULING: SUSPECTED_TOASTER".`
+      : "";
 
   const promptParts = [
     `Department of Cursor Affairs Tribunal. Style: ${toneGuide}`,
     roleGuide,
-    `Telemetry: pointerType=${input.telemetry.pointerType}, dwellMs=${Math.round(input.telemetry.dwellMs)}, holdMs=${Math.round(input.telemetry.holdMs)}, overshootPx=${input.telemetry.overshootPx.toFixed(1)}, wobbleScore=${input.telemetry.wobbleScore.toFixed(1)}, rageClickCount=${input.telemetry.rageClickCount}.`,
-  ];
-
-  if (colorEvidence) {
-    promptParts.push(colorEvidence);
-  }
-
-  promptParts.push(
+    `Evidence for this turn (the only facts you may cite):\n${brief.evidence}`,
     `Prior turns:\n${priorText}`,
-    `${turnRule} Write ONE punchy sentence <= 185 characters referencing real telemetry or color-test evidence. Output plain text only.`,
-  );
+    [
+      `This is Turn ${input.turnNumber} of 4. ${brief.task}`,
+      `Rules: cite at least one fact from the evidence for this turn, with numbers as digits.`,
+      `State nothing that is not in that evidence: no invented clicks, colours, timings or events.`,
+      `Do not reuse any number, colour name, joke or image from the prior turns.`,
+      `Write ONE punchy sentence of at most 185 characters. Output plain text only.${rulingRule}`,
+    ].join(" "),
+  ];
 
   const prompt = promptParts.join("\n\n");
 
