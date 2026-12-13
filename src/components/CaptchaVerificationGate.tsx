@@ -525,32 +525,30 @@ export function CaptchaVerificationGate({
       (status === "awaiting_ritual" && tribunal.length > 0));
 
   // Progressive turn-by-turn reveal so the two-AI debate ALWAYS plays out live in real time!
+  // Using boolean flags prevents polling arrivals (tribunal.length 1->2->3->4) from resetting an active timer.
+  const hasNextTurn = revealedTurns < tribunal.length;
+  const readyForStamp =
+    !hasNextTurn &&
+    revealedTurns >= 4 &&
+    Boolean(run?.tribunalOverridden) &&
+    !stampRevealed;
+
   useEffect(() => {
     if (!showReviewerPopover) return;
-    if (revealedTurns < tribunal.length) {
+    if (hasNextTurn) {
       const delayMs = revealedTurns === 0 ? 750 : 1450;
       const timer = window.setTimeout(() => {
-        setRevealedTurns((prev) => Math.min(tribunal.length, prev + 1));
+        setRevealedTurns((prev) => prev + 1);
       }, delayMs);
       return () => window.clearTimeout(timer);
     }
-    if (
-      revealedTurns >= 4 &&
-      run?.tribunalOverridden &&
-      !stampRevealed
-    ) {
+    if (readyForStamp) {
       const stampTimer = window.setTimeout(() => {
         setStampRevealed(true);
       }, 900);
       return () => window.clearTimeout(stampTimer);
     }
-  }, [
-    showReviewerPopover,
-    revealedTurns,
-    tribunal.length,
-    run?.tribunalOverridden,
-    stampRevealed,
-  ]);
+  }, [showReviewerPopover, hasNextTurn, revealedTurns, readyForStamp]);
 
   const visibleTribunal = tribunal.slice(0, revealedTurns);
   const isTribunalStillPlaying =
