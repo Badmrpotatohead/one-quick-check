@@ -52,6 +52,12 @@ function buildSyntheticTelemetry(
 const AUTO_COOLDOWN_MS = 45_000;
 const MANUAL_COOLDOWN_MS = 8_000;
 
+// The automatic crowd is one full batch and no more. The Inngest account runs
+// 5 steps at a time across everything, so a crowd of 12 behind every visitor
+// held those slots for about 35 seconds and slowed the next real visitor.
+const AUTO_CROWD_SIZE = 5;
+const MANUAL_CROWD_SIZE = 12;
+
 export async function POST(request: Request) {
   const db = getDb();
 
@@ -79,20 +85,10 @@ export async function POST(request: Request) {
     });
   }
   const burstId = randomUUID().slice(0, 8);
-  const tiers: PriorityTier[] = [
-    "economy-suspicious",
-    "vip-clumsy",
-    "economy-suspicious",
-    "vip-clumsy",
-    "economy-suspicious",
-    "vip-clumsy",
-    "economy-suspicious",
-    "vip-clumsy",
-    "economy-suspicious",
-    "vip-clumsy",
-    "economy-suspicious",
-    "vip-clumsy",
-  ];
+  const crowdSize = isAuto ? AUTO_CROWD_SIZE : MANUAL_CROWD_SIZE;
+  const tiers: PriorityTier[] = Array.from({ length: crowdSize }, (_, idx) =>
+    idx % 2 === 0 ? "economy-suspicious" : "vip-clumsy",
+  );
 
   const rowsToInsert = tiers.map((tier, idx) => {
     const telemetry = buildSyntheticTelemetry(tier, idx);

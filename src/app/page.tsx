@@ -493,7 +493,8 @@ export default function HomePage() {
 
   // Polling stops once a run is terminal, so refresh the guestbook when the
   // reveal opens and then while the crowd's batches land. Measured on
-  // production, the 12 synthetic runs take about 35 seconds to all certify.
+  // production, a crowd of 12 took about 35 seconds to all certify; the
+  // automatic crowd is now 5, and the later refreshes cover a manual 12.
   useEffect(() => {
     if (revealPhase !== "geocities" || !runId) return;
     void fetchRunSnapshot(runId);

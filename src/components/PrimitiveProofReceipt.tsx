@@ -167,7 +167,7 @@ export function PrimitiveProofReceipt({
           pushPillIfMissing("globalLaneCap", "5");
           if (!run.isSynthetic) {
             armedBranchNote =
-              "A crowd of 12 synthetic applicants is summoned behind each certified visitor (one crowd per 45s) and queues through these same lanes; summon another from the Judge's Toolkit";
+              "A crowd of 5 synthetic applicants is summoned behind each certified visitor (one crowd per 45s) and queues through these same lanes; summon 12 more from the Judge's Toolkit";
           }
           break;
         case 7:

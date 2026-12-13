@@ -416,7 +416,7 @@ export function GeoCitiesReveal({ snapshot, onRestart }: GeoCitiesRevealProps) {
             </div>
           )}
           <p className="font-mono text-[11px] leading-relaxed text-[#FFFFFF]">
-            Rows tagged Synthetic are a crowd of 12 pretend applicants the
+            Rows tagged Synthetic are a crowd of 5 pretend applicants the
             Bureau summons behind each certified human (one crowd every 45
             seconds at most), so batching, priority, throttling and concurrency
             all run under load. Watch the Batch Size column.
